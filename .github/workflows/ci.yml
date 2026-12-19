@@ -12,9 +12,22 @@ jobs:
   secret-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      # actions/checkout cannot fetch from SHA-256 repositories, so clone by hand.
+      # The object format is detected from the remote, so this works for SHA-1 too.
+      - name: Checkout
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          HASH=$(git -c http.extraheader="$AUTH" ls-remote "$REPO" "$GITHUB_REF" | cut -f1)
+          FORMAT=sha1; [ "${#HASH}" -eq 64 ] && FORMAT=sha256
+          git init -q --object-format="$FORMAT" .
+          git remote add origin "$REPO"
+          git -c http.extraheader="$AUTH" fetch -q --no-tags origin "$GITHUB_REF"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: gitleaks (full history)
         env:
           GITLEAKS_VERSION: 8.28.0
@@ -44,7 +57,22 @@ jobs:
     env:
       CRM_DB_URL: postgresql://crm_app:ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/crm
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout cannot fetch from SHA-256 repositories, so clone by hand.
+      # The object format is detected from the remote, so this works for SHA-1 too.
+      - name: Checkout
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          HASH=$(git -c http.extraheader="$AUTH" ls-remote "$REPO" "$GITHUB_REF" | cut -f1)
+          FORMAT=sha1; [ "${#HASH}" -eq 64 ] && FORMAT=sha256
+          git init -q --object-format="$FORMAT" .
+          git remote add origin "$REPO"
+          git -c http.extraheader="$AUTH" fetch -q --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
