@@ -1,0 +1,27 @@
+# Container deployment: CIRM MCP in a container, Postgres stays on the host.
+# Ingest (event tap from the gateway) also stays on the host, so there is still
+# exactly one source of truth for the raw ledger.
+services:
+  mcp:
+    build: .
+    image: cirm-mcp:local
+    container_name: cirm-mcp
+    env_file:
+      - .env
+    environment:
+      # Inside the container the process must listen on every interface so the
+      # published host port can reach it. The publish below is the real bind:
+      # it stays on loopback unless CIRM_BIND_IP is a private (tailnet/VPN) address.
+      # CRM_MCP_TOKEN comes from .env and is required; the process fails closed
+      # without it.
+      CRM_MCP_HOST: 0.0.0.0
+      CRM_MCP_ALLOW_INSECURE_BIND: "1"
+      CRM_MCP_PORT: "8765"
+      CIRM_BIND_IP: ${CIRM_BIND_IP:-127.0.0.1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      # Override with CIRM_BIND_IP=<private-ipv4> for private-network reachability, if the
+      # runtime supports binding to a non-loopback host interface. Never 0.0.0.0.
+      - "${CIRM_BIND_IP:-127.0.0.1}:8765:8765"
+    restart: unless-stopped

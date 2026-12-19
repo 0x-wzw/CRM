@@ -1,0 +1,141 @@
+"""`crm-mcp status` — compact operational dashboard for the CRM MCP."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+
+import asyncpg
+
+from crm_mcp.db import database_url
+from crm_mcp.freshness import (
+    CANARY_CHANNEL,
+    FRESHNESS_SLO_SECONDS,
+    check_freshness,
+)
+from crm_mcp.promote import PROMOTION_MARKER_CHANNEL
+
+
+def _fmt(ts) -> str:
+    if ts is None:
+        return "never"
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    delta = datetime.now(timezone.utc) - ts
+    minutes = int(delta.total_seconds() // 60)
+    return f"{ts.isoformat()} ({minutes}m ago)" if minutes >= 0 else ts.isoformat()
+
+
+async def get_status(conn: asyncpg.Connection) -> dict:
+    """Assemble the status snapshot from sync_state + commitments."""
+    # Last ingest across real channels (exclude reserved marker rows)
+    last_ingest = await conn.fetchval(
+        "SELECT MAX(last_ingest) FROM sync_state WHERE channel NOT IN ($1, $2)",
+        CANARY_CHANNEL, PROMOTION_MARKER_CHANNEL,
+    )
+    # Canary-based freshness (the alarm signal)
+    freshness = await check_freshness(conn)
+    # Last promotion cycle
+    promo_row = await conn.fetchrow(
+        "SELECT last_ingest, last_seen_key FROM sync_state WHERE channel = $1",
+        PROMOTION_MARKER_CHANNEL,
+    )
+    promotion = None
+    if promo_row:
+        try:
+            counts = json.loads(promo_row["last_seen_key"]) if promo_row["last_seen_key"] else {}
+        except (TypeError, ValueError):
+            counts = {}
+        promotion = {"last_cycle": _fmt(promo_row["last_ingest"]), "counts": counts}
+    # Open commitments
+    open_commitments = await conn.fetchval(
+        "SELECT COUNT(*) FROM commitments WHERE status = 'open'"
+    )
+    return {
+        "last_ingest": _fmt(last_ingest),
+        "freshness": {
+            "fresh": freshness["fresh"],
+            "age_seconds": freshness["age_seconds"],
+            "canary_at": freshness["canary_at"],
+            "slo_seconds": FRESHNESS_SLO_SECONDS,
+            "alarm": freshness["alarm"],
+        },
+        "promotion_cycle": promotion,
+        "open_commitments": open_commitments,
+    }
+
+
+async def get_status_dsn(dsn: str | None = None) -> dict:
+    conn = await asyncpg.connect(dsn or database_url())
+    try:
+        return await get_status(conn)
+    finally:
+        await conn.close()
+
+
+def render(status: dict) -> str:
+    f = status["freshness"]
+    fresh_label = "FRESH" if f["fresh"] else "STALE — ALARM (missing ingest)"
+    lines = [
+        "CRM MCP status",
+        f"  last ingest       : {status['last_ingest']}",
+        f"  canary freshness  : {fresh_label}",
+        f"    canary_at       : {f['canary_at'] or 'never'}",
+        f"    age / SLO       : {f['age_seconds'] if f['age_seconds'] is not None else 'unknown'} / {f['slo_seconds']}s",
+    ]
+    promo = status["promotion_cycle"]
+    if promo:
+        lines.append(f"  promotion cycle   : {promo['last_cycle']}")
+        if promo["counts"]:
+            lines.append(f"    last counts     : {json.dumps(promo['counts'], default=str)}")
+    else:
+        lines.append("  promotion cycle   : never")
+    lines.append(f"  open commitments  : {status['open_commitments']}")
+    if f["alarm"]:
+        lines.append(f"  alarm ->          : {', '.join(f['alarm']['recipients'])}")
+        lines.append(f"    {f['alarm']['message']}")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    import asyncio
+    import sys
+    if argv is None:
+        argv = sys.argv[1:]
+    argv = list(argv)
+    if argv and argv[0] == "contacts":
+        from crm_mcp.contacts_cli import main as contacts_main
+        return contacts_main(argv[1:])
+    if argv and argv[0] == "finalize":
+        if len(argv) < 2 or not argv[1].strip():
+            print("usage: crm-mcp finalize <request-id>", file=sys.stderr)
+            return 2
+        from crm_mcp.writes import finalize_approval
+        result = asyncio.run(finalize_approval(argv[1]))
+        print(json.dumps(result, indent=2, default=str))
+        return 0 if result.get("status") != "error" else 1
+    if argv and argv[0] == "promote":
+        from crm_mcp.promote import run_promotion_cycle
+        result = asyncio.run(run_promotion_cycle())
+        print(json.dumps(result, indent=2, default=str))
+        return 0
+    if argv and argv[0] == "schema-check":
+        from crm_mcp.schema_v2 import schema_report
+
+        async def _report() -> dict:
+            conn = await asyncpg.connect(database_url())
+            try:
+                return await schema_report(conn)
+            finally:
+                await conn.close()
+
+        report = asyncio.run(_report())
+        print(json.dumps(report, indent=2, default=str))
+        return 0 if report["conformant"] else 1
+    status = asyncio.run(get_status_dsn())
+    print(json.dumps(status, indent=2, default=str) if "--json" in argv else render(status))
+    # status is informational; freshness alarms are delivered by the alarm job.
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

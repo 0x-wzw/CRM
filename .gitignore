@@ -1,0 +1,72 @@
+# --- Secrets & local config (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+client_secret*.json
+token*.json
+service-account*.json
+.netrc
+.pgpass
+.claude/settings.local.json
+
+# --- Personal data: CRM exports, contacts, DB dumps, vault output ---
+*.vcf
+*.dump
+*.backup
+*.pgdump
+*.sqlite
+*.sqlite3
+*.db
+dumps/
+exports/
+contacts/
+vault-out/
+*-export.json
+*-export.csv
+
+# --- Rendered launchd plists (templates are tracked) ---
+deploy/launchd/*.plist
+!deploy/launchd/*.plist.template
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# --- Logs & OS/editor noise ---
+*.log
+logs/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# --- Docker / local stack ---
+docker-compose.override.yml
+pgdata/
+vault/
+*.bundle
+
+# --- Tooling caches ---
+.uv-cache/
+.tox/
+.nox/
+.ipynb_checkpoints/
