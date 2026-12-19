@@ -48,7 +48,7 @@ Postgres + pgvector, migrations, the MCP server and a scheduler worker in one
 stack. Needs Docker with Compose v2.24+.
 
 ```bash
-git clone https://github.com/0x-wzw/CRM.git cirm && cd cirm
+git clone <this-repo-url> cirm && cd cirm
 for v in CIRM_DB_SUPERUSER_PASSWORD CIRM_MIGRATOR_PASSWORD CIRM_APP_PASSWORD CRM_MCP_TOKEN; do
   echo "$v=$(openssl rand -hex 32)" >> .env
 done
@@ -63,7 +63,7 @@ Optional settings (Notion approvals, vault path, ports) are listed in
 ### Option B — native
 
 ```bash
-git clone https://github.com/0x-wzw/CRM.git cirm && cd cirm
+git clone <this-repo-url> cirm && cd cirm
 uv sync --frozen
 cp .env.example .env          # set CRM_DB_URL, CRM_MCP_TOKEN, NOTION_* at minimum
 uv run python scripts/migrate.py
