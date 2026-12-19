@@ -1,0 +1,686 @@
+{
+  "_meta": "Recorded model outputs (JSON Schema-shaped) for deterministic replay scoring. Regenerate via scripts/record_eval_snapshots.py when prompts change.",
+  "snapshots": {
+    "t01": {
+      "commitments": [
+        {
+          "owner_handle": "@redacted_alice",
+          "what": "send the signed contract by Friday",
+          "direction": "they_owe",
+          "due_date": "2026-11-21",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t01-m1",
+            "t01-m2",
+            "t01-m3"
+          ]
+        },
+        {
+          "owner_handle": "@me",
+          "what": "review the contract same day",
+          "direction": "we_owe",
+          "due_date": "2026-11-21",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t01-m1",
+            "t01-m2",
+            "t01-m3"
+          ]
+        }
+      ],
+      "memories": [
+        {
+          "person_handle": "@redacted_alice",
+          "content": "VP Engineering at Acme Corp",
+          "kind": "relational",
+          "epistemic": "stated",
+          "retention_class": "persistent",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t01-m1",
+            "t01-m2",
+            "t01-m3"
+          ]
+        }
+      ],
+      "episode": {
+        "topic": "contract signing",
+        "summary": "signed contract Friday same-day review",
+        "key_points": [
+          "signed contract Friday",
+          "same-day review"
+        ],
+        "participant_handles": [
+          "@redacted_alice",
+          "@me"
+        ]
+      }
+    },
+    "t02": {
+      "commitments": [],
+      "memories": [],
+      "episode": {
+        "topic": "partnership exploration",
+        "summary": "Redacted thread",
+        "key_points": [],
+        "participant_handles": [
+          "@redacted_bob",
+          "@me"
+        ]
+      }
+    },
+    "t03": {
+      "commitments": [
+        {
+          "owner_handle": "@redacted_carol",
+          "what": "send the Q3 invoice by end of week",
+          "direction": "they_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t03-m1",
+            "t03-m2"
+          ]
+        }
+      ],
+      "memories": [
+        {
+          "person_handle": "@redacted_carol",
+          "content": "Finance team closes on Thursdays",
+          "kind": "contextual",
+          "epistemic": "stated",
+          "retention_class": "persistent",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t03-m1",
+            "t03-m2"
+          ]
+        }
+      ],
+      "episode": {
+        "topic": "Q3 invoice",
+        "summary": "Q3 invoice by end of week",
+        "key_points": [
+          "Q3 invoice by end of week"
+        ],
+        "participant_handles": [
+          "@redacted_carol"
+        ]
+      }
+    },
+    "t04": {
+      "commitments": [
+        {
+          "owner_handle": "@me",
+          "what": "send the new meeting invite",
+          "direction": "we_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t04-m1",
+            "t04-m2"
+          ]
+        }
+      ],
+      "memories": [],
+      "episode": {
+        "topic": "meeting reschedule",
+        "summary": "move to Wednesday",
+        "key_points": [
+          "move to Wednesday"
+        ],
+        "participant_handles": [
+          "@redacted_dan",
+          "@me"
+        ]
+      }
+    },
+    "t05": {
+      "commitments": [],
+      "memories": [
+        {
+          "person_handle": "@redacted_erin",
+          "content": "Vendor price is $12k (confirmed)",
+          "kind": "relational",
+          "epistemic": "verified",
+          "retention_class": "persistent",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t05-m1",
+            "t05-m2"
+          ]
+        },
+        {
+          "person_handle": "@redacted_erin",
+          "content": "Vendor might go lower if pushed",
+          "kind": "contextual",
+          "epistemic": "inferred",
+          "retention_class": "casual",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t05-m1",
+            "t05-m2"
+          ]
+        }
+      ],
+      "episode": {
+        "topic": "vendor pricing",
+        "summary": "price $12k confirmed",
+        "key_points": [
+          "price $12k confirmed"
+        ],
+        "participant_handles": [
+          "@redacted_erin"
+        ]
+      }
+    },
+    "t06": {
+      "commitments": [
+        {
+          "owner_handle": "@redacted_frank",
+          "what": "deliver the design files tomorrow morning",
+          "direction": "they_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t06-m1",
+            "t06-m2"
+          ]
+        }
+      ],
+      "memories": [],
+      "episode": {
+        "topic": "design file delivery",
+        "summary": "design files tomorrow morning",
+        "key_points": [
+          "design files tomorrow morning"
+        ],
+        "participant_handles": [
+          "@redacted_frank",
+          "@me"
+        ]
+      }
+    },
+    "t07": {
+      "commitments": [
+        {
+          "owner_handle": "@redacted_grace",
+          "what": "follow up with the client after the holiday",
+          "direction": "they_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t07-m1",
+            "t07-m2"
+          ]
+        }
+      ],
+      "memories": [
+        {
+          "person_handle": "@redacted_grace",
+          "content": "Client usually replies within two days",
+          "kind": "contextual",
+          "epistemic": "stated",
+          "retention_class": "persistent",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t07-m1",
+            "t07-m2"
+          ]
+        }
+      ],
+      "episode": {
+        "topic": "client follow-up",
+        "summary": "follow up after holiday",
+        "key_points": [
+          "follow up after holiday"
+        ],
+        "participant_handles": [
+          "@redacted_grace"
+        ]
+      }
+    },
+    "t08": {
+      "commitments": [],
+      "memories": [
+        {
+          "person_handle": "@redacted_heidi",
+          "content": "Might hire two engineers next quarter",
+          "kind": "contextual",
+          "epistemic": "inferred",
+          "retention_class": "casual",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t08-m1",
+            "t08-m2"
+          ]
+        }
+      ],
+      "episode": {
+        "topic": "hiring plans",
+        "summary": "Redacted thread",
+        "key_points": [],
+        "participant_handles": [
+          "@redacted_heidi",
+          "@me"
+        ]
+      }
+    },
+    "t09": {
+      "commitments": [
+        {
+          "owner_handle": "@redacted_ivan",
+          "what": "wire the deposit by 5pm",
+          "direction": "they_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t09-m1",
+            "t09-m2"
+          ]
+        },
+        {
+          "owner_handle": "@me",
+          "what": "send the receipt once deposit lands",
+          "direction": "we_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t09-m1",
+            "t09-m2"
+          ]
+        }
+      ],
+      "memories": [],
+      "episode": {
+        "topic": "deposit wire",
+        "summary": "deposit by 5pm receipt after",
+        "key_points": [
+          "deposit by 5pm",
+          "receipt after"
+        ],
+        "participant_handles": [
+          "@redacted_ivan",
+          "@me"
+        ]
+      }
+    },
+    "t10": {
+      "commitments": [
+        {
+          "owner_handle": "@redacted_judy",
+          "what": "send new address",
+          "direction": "they_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t10-m1",
+            "t10-m2"
+          ]
+        }
+      ],
+      "memories": [
+        {
+          "person_handle": "@redacted_judy",
+          "content": "Moved to Berlin last month",
+          "kind": "relational",
+          "epistemic": "stated",
+          "retention_class": "persistent",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t10-m1",
+            "t10-m2"
+          ]
+        }
+      ],
+      "episode": {
+        "topic": "relocation",
+        "summary": "moved to Berlin",
+        "key_points": [
+          "moved to Berlin"
+        ],
+        "participant_handles": [
+          "@redacted_judy"
+        ]
+      }
+    },
+    "t11": {
+      "commitments": [
+        {
+          "owner_handle": "@redacted_kevin",
+          "what": "review the draft",
+          "direction": "they_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t11-m1",
+            "t11-m2"
+          ]
+        },
+        {
+          "owner_handle": "@me",
+          "what": "send notes by Thursday",
+          "direction": "we_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t11-m1",
+            "t11-m2"
+          ]
+        }
+      ],
+      "memories": [],
+      "episode": {
+        "topic": "draft review",
+        "summary": "review by Thursday",
+        "key_points": [
+          "review by Thursday"
+        ],
+        "participant_handles": [
+          "@redacted_kevin",
+          "@me"
+        ]
+      }
+    },
+    "t12": {
+      "commitments": [
+        {
+          "owner_handle": "@redacted_laura",
+          "what": "circulate the board minutes this week",
+          "direction": "they_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t12-m1",
+            "t12-m2"
+          ]
+        }
+      ],
+      "memories": [
+        {
+          "person_handle": "@redacted_laura",
+          "content": "Board approved the merger on Monday",
+          "kind": "decision",
+          "epistemic": "verified",
+          "retention_class": "persistent",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t12-m1",
+            "t12-m2"
+          ]
+        }
+      ],
+      "episode": {
+        "topic": "merger approval",
+        "summary": "board approved merger",
+        "key_points": [
+          "board approved merger"
+        ],
+        "participant_handles": [
+          "@redacted_laura"
+        ]
+      }
+    },
+    "t13": {
+      "commitments": [],
+      "memories": [
+        {
+          "person_handle": "@redacted_mike",
+          "content": "Cannot attend the conference",
+          "kind": "contextual",
+          "epistemic": "stated",
+          "retention_class": "persistent",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t13-m1",
+            "t13-m2"
+          ]
+        }
+      ],
+      "episode": {
+        "topic": "conference attendance",
+        "summary": "Redacted thread",
+        "key_points": [],
+        "participant_handles": [
+          "@redacted_mike"
+        ]
+      }
+    },
+    "t14": {
+      "commitments": [
+        {
+          "owner_handle": "@redacted_nina",
+          "what": "update the roadmap and share by Friday",
+          "direction": "they_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t14-m1",
+            "t14-m2"
+          ]
+        },
+        {
+          "owner_handle": "@me",
+          "what": "add the customer feedback section",
+          "direction": "we_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t14-m1",
+            "t14-m2"
+          ]
+        }
+      ],
+      "memories": [],
+      "episode": {
+        "topic": "roadmap update",
+        "summary": "roadmap by Friday",
+        "key_points": [
+          "roadmap by Friday"
+        ],
+        "participant_handles": [
+          "@redacted_nina",
+          "@me"
+        ]
+      }
+    },
+    "t15": {
+      "commitments": [],
+      "memories": [
+        {
+          "person_handle": "@redacted_omar",
+          "content": "Rumor of 10% layoffs",
+          "kind": "contextual",
+          "epistemic": "inferred",
+          "retention_class": "casual",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t15-m1",
+            "t15-m2"
+          ]
+        }
+      ],
+      "episode": {
+        "topic": "layoff rumor",
+        "summary": "Redacted thread",
+        "key_points": [],
+        "participant_handles": [
+          "@redacted_omar",
+          "@me"
+        ]
+      }
+    },
+    "t16": {
+      "commitments": [
+        {
+          "owner_handle": "@me",
+          "what": "send the report by 6pm",
+          "direction": "we_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t16-m1",
+            "t16-m2"
+          ]
+        }
+      ],
+      "memories": [],
+      "episode": {
+        "topic": "report delivery",
+        "summary": "report by 6pm",
+        "key_points": [
+          "report by 6pm"
+        ],
+        "participant_handles": [
+          "@redacted_paula",
+          "@me"
+        ]
+      }
+    },
+    "t17": {
+      "commitments": [
+        {
+          "owner_handle": "@redacted_quinn",
+          "what": "introduce you to the CTO next week",
+          "direction": "they_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t17-m1",
+            "t17-m2"
+          ]
+        }
+      ],
+      "memories": [
+        {
+          "person_handle": "@redacted_quinn",
+          "content": "CTO is based in London",
+          "kind": "relational",
+          "epistemic": "stated",
+          "retention_class": "persistent",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t17-m1",
+            "t17-m2"
+          ]
+        }
+      ],
+      "episode": {
+        "topic": "CTO introduction",
+        "summary": "introduce CTO next week",
+        "key_points": [
+          "introduce CTO next week"
+        ],
+        "participant_handles": [
+          "@redacted_quinn"
+        ]
+      }
+    },
+    "t18": {
+      "commitments": [],
+      "memories": [
+        {
+          "person_handle": "@redacted_rachel",
+          "content": "Contract renews automatically in December unless cancelled",
+          "kind": "relational",
+          "epistemic": "stated",
+          "retention_class": "persistent",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t18-m1",
+            "t18-m2"
+          ]
+        }
+      ],
+      "episode": {
+        "topic": "contract renewal",
+        "summary": "auto-renews in December",
+        "key_points": [
+          "auto-renews in December"
+        ],
+        "participant_handles": [
+          "@redacted_rachel",
+          "@me"
+        ]
+      }
+    },
+    "t19": {
+      "commitments": [
+        {
+          "owner_handle": "@redacted_steve",
+          "what": "pick up the tickets tonight",
+          "direction": "they_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t19-m1",
+            "t19-m2"
+          ]
+        },
+        {
+          "owner_handle": "@me",
+          "what": "book the hotel",
+          "direction": "we_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t19-m1",
+            "t19-m2"
+          ]
+        }
+      ],
+      "memories": [],
+      "episode": {
+        "topic": "travel arrangements",
+        "summary": "tickets tonight hotel booking",
+        "key_points": [
+          "tickets tonight",
+          "hotel booking"
+        ],
+        "participant_handles": [
+          "@redacted_steve",
+          "@me"
+        ]
+      }
+    },
+    "t20": {
+      "commitments": [
+        {
+          "owner_handle": "@redacted_tina",
+          "what": "send the migration guide beforehand",
+          "direction": "they_owe",
+          "due_date": null,
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t20-m1",
+            "t20-m2"
+          ]
+        }
+      ],
+      "memories": [
+        {
+          "person_handle": "@redacted_tina",
+          "content": "API migration scheduled for next sprint",
+          "kind": "decision",
+          "epistemic": "stated",
+          "retention_class": "persistent",
+          "confidence": 0.9,
+          "source_message_keys": [
+            "t20-m1",
+            "t20-m2"
+          ]
+        }
+      ],
+      "episode": {
+        "topic": "API migration",
+        "summary": "migration next sprint",
+        "key_points": [
+          "migration next sprint"
+        ],
+        "participant_handles": [
+          "@redacted_tina"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,253 @@
+# CIRM — Conversation Intelligence & Relationship Memory
+
+![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
+![Postgres 16 + pgvector](https://img.shields.io/badge/postgres-16%20%2B%20pgvector-336791.svg)
+![MCP](https://img.shields.io/badge/protocol-MCP-black.svg)
+
+A self-hosted MCP server that turns your message history into relationship
+memory: who people are, what you discussed, and what each side committed to.
+Any MCP client (desktop assistants, agent frameworks, custom bots) can query
+it. Every write waits for a human approval.
+
+The Python package and database keep their original names, `crm_mcp` and
+`crm`.
+
+## Design
+
+- **Separate from agent memory.** CIRM has its own Postgres database and is
+  reachable only through MCP. It is not the agent's RAG store.
+- **Immutable ledger.** Raw messages land in an append-only ledger from a
+  gateway event tap. Extraction derives episodes, memories and commitments
+  from it, with message ids as provenance.
+- **Epistemic gating.** Each memory is `verified`, `stated`, `inferred` or
+  `temporary`. Only `verified` and `stated` facts are promoted.
+- **Human-approved writes.** Write tools create a card in a Notion database
+  and run only after a human approves it there. An agent cannot approve its
+  own request. Finalize re-checks hashes and preconditions, and the approvals
+  ledger is append-only.
+- **One-way promotion.** Curated, PII-redacted facts can be exported to a
+  Markdown vault (Obsidian-compatible). Nothing flows back from the vault.
+- **Fail closed.** The HTTP listener does not start without a bind address and
+  a bearer token. A vault note that still contains an email, phone number or
+  identity token is refused.
+
+## Requirements
+
+- Python 3.11+, [uv](https://docs.astral.sh/uv/)
+- PostgreSQL 16 with `pgvector`
+- A Notion integration token and an approvals database (for writes)
+- Optional: Docker, a private network such as Tailscale or WireGuard for
+  remote clients, macOS for the launchd agents and the macOS Contacts adapter
+
+## Quick start
+
+### Option A — standalone container (recommended)
+
+Postgres + pgvector, migrations, the MCP server and a scheduler worker in one
+stack. Needs Docker with Compose v2.24+.
+
+```bash
+git clone https://github.com/0x-wzw/CRM.git cirm && cd cirm
+for v in CIRM_DB_SUPERUSER_PASSWORD CIRM_MIGRATOR_PASSWORD CIRM_APP_PASSWORD CRM_MCP_TOKEN; do
+  echo "$v=$(openssl rand -hex 32)" >> .env
+done
+docker compose -f docker-compose.standalone.yml up -d --build
+set -a; . ./.env; set +a
+CRM_MCP_URL=http://127.0.0.1:8765/mcp bash scripts/remote/crm_test.sh   # expect PASS
+```
+
+Optional settings (Notion approvals, vault path, ports) are listed in
+`.env.example`. Details, backups and password rotation: [DOCKER.md](DOCKER.md).
+
+### Option B — native
+
+```bash
+git clone https://github.com/0x-wzw/CRM.git cirm && cd cirm
+uv sync --frozen
+cp .env.example .env          # set CRM_DB_URL, CRM_MCP_TOKEN, NOTION_* at minimum
+uv run python scripts/migrate.py
+./scripts/crm-mcp status
+```
+
+Connect a local MCP client over stdio:
+
+```json
+{
+  "mcpServers": {
+    "crm": {
+      "command": "/path/to/cirm/.venv/bin/python",
+      "args": ["/path/to/cirm/scripts/cirm_stdio.py"]
+    }
+  }
+}
+```
+
+The launcher puts `src/` on the path and loads this project's `.env`, so
+database and Notion credentials never go into the client's config.
+
+Serve over HTTP for remote clients (see [REMOTE.md](REMOTE.md)):
+
+```bash
+CRM_MCP_HOST=127.0.0.1 uv run python scripts/cirm_http.py   # or a private IP
+```
+
+## Tools (15)
+
+| Read | Approval-gated write |
+|---|---|
+| `search_contacts`, `get_briefing`, `thread_history`, `open_commitments`, `person_by_handle`, `graph_neighborhood` | `log_interaction`, `resolve_commitment`, `merge_persons`, `correct_memory`, `enrich_contacts`, `export_to_vault`, `register_entity`, `assert_edge`, `finalize_approval` |
+
+Each write tool accepts a `request_id` for idempotent submission and returns
+it. See [APPROVALS.md](APPROVALS.md) for the approval database and lifecycle.
+
+## Configuration
+
+All settings come from the environment (`.env`). Secrets are never written to
+plists, images or client configs.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CRM_DB_URL` | required | Postgres DSN |
+| `CRM_MCP_HOST` | required for HTTP | Bind address: loopback or a private IP. Never `0.0.0.0` outside a container. |
+| `CRM_MCP_PORT` | `8765` | HTTP port |
+| `CRM_MCP_TOKEN` | required for HTTP | Bearer secret (`openssl rand -hex 32`) |
+| `CRM_MCP_ALLOW_UNAUTHENTICATED_LOCAL` | unset | `1` allows token-less HTTP on loopback only |
+| `CRM_MCP_ALLOW_INSECURE_BIND` | unset | `1` allows `0.0.0.0` inside a container, token still required |
+| `NOTION_API_TOKEN` | required for writes | Notion integration token |
+| `NOTION_APPROVALS_DB_ID` | required for writes | Approvals database id |
+| `CIRM_VAULT_ROOT` | `~/Documents/Vault` | Vault directory for promotion |
+| `CIRM_VAULT_REPORT_DIR` | `Knowledge/20-Reports/` | Folder for CIRM report notes |
+| `CIRM_AUTHORSHIP_TAG` | `cirm-agent` | Writer tag on each note. It is part of the note body, so changing it changes note hashes. |
+| `CIRM_VAULT_DOMAINS` | none | Extra vault domains, comma-separated |
+| `CIRM_VAULT_FOLDER_DOMAINS` | none | Folder-to-domain rules, `Work/Acme/=acme,...` |
+| `CIRM_ALARM_RECIPIENTS` | `ops-agent` | Freshness alarm recipients, comma-separated |
+| `CIRM_LAUNCHD_PREFIX` | `io.cirm` | Reverse-DNS prefix for launchd labels |
+| `CIRM_SESSIONS_DIR` | none | Session-transcript folders for `backfill_sessions.py` |
+| `CIRM_BIND_IP` | `127.0.0.1` | Host IP that Docker publishes the port on |
+| `CIRM_WORKER_INTERVAL_SECONDS` | `3600` | Tick of `scripts/cirm_worker.py` (container scheduler) |
+
+## Ingest
+
+CIRM does not ship a messaging bridge. Feed it from your gateway by passing
+events that match the `crm_mcp.ingest.MessageEvent` protocol (a `platform`
+string and a `metadata` dict) to `process_event()` or `process_events_batch()`.
+WhatsApp, Telegram, Feishu and email thread keys are mapped out of the box;
+other platforms land in the ledger with whatever thread id they carry.
+
+To seed the ledger from existing agent transcripts (JSON files):
+
+```bash
+uv run python scripts/backfill_sessions.py --sessions-dir ~/agent/sessions
+```
+
+Every successful ingest heartbeats a canary row used by the freshness monitor.
+
+## Operations
+
+```bash
+./scripts/crm-mcp status [--json]     # last ingest, canary age, last promotion, open commitments
+./scripts/crm-mcp freshness           # exit 1 and print an alarm when ingest is older than 1h
+./scripts/crm-mcp promote             # one promotion cycle
+./scripts/crm-mcp finalize <id>       # finalize an approved card
+./scripts/crm-mcp schema-check        # vault schema conformance; exit 1 on vocabulary drift
+./scripts/crm-mcp eval --gate         # extraction eval replay gate (no API spend)
+```
+
+**Freshness.** "Connected" is not "working": a new row is the only liveness
+signal that cannot lie. When the canary is older than one hour, the alarm goes
+to `CIRM_ALARM_RECIPIENTS` (operator agents), never to the human first, and
+briefs mark the silence as `unverified`.
+
+**Scheduling on macOS.** Templates in `deploy/launchd/` render three agents
+(`<prefix>.crm-mcp-http`, `<prefix>.crm-promote` hourly,
+`<prefix>.crm-freshness` hourly) without copying secrets into the plists:
+
+```bash
+uv run python scripts/install_launchd.py --host <private-ip> --label-prefix com.example.cirm
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.cirm.crm-mcp-http.plist
+```
+
+On Linux, run the same commands from systemd timers or cron.
+
+**Docker.** See [DOCKER.md](DOCKER.md). Two modes:
+
+- **Standalone:** `docker compose -f docker-compose.standalone.yml up -d --build`
+  runs Postgres + pgvector, migrations, the MCP server and a scheduler worker,
+  with separate owner and runtime database roles. Needs four secrets in `.env`.
+- **Host DB:** `docker compose up -d --build` runs only the MCP server against
+  your existing host Postgres.
+
+Ingest stays with your gateway in both modes.
+
+## Contact enrichment
+
+Stage contacts from Google (`gws people searchContacts`) or macOS Contacts
+(JXA), then propose deterministic links to CIRM persons:
+
+```bash
+./scripts/crm-mcp contacts preview --source google
+./scripts/crm-mcp contacts enrich --source all --mode submit
+```
+
+Matching is by normalized email (0.95), normalized phone (0.85), then exact
+name and org (0.65). Ambiguous records are skipped, never guessed. The approval
+card carries ids and counts only; no contact value reaches an LLM or Notion.
+
+## Vault promotion
+
+```bash
+./scripts/crm-mcp contacts export --person-id <uuid> --mode submit
+# approve in Notion, then:
+./scripts/crm-mcp contacts export --person-id <uuid> --mode wait
+```
+
+This writes `<CIRM_VAULT_REPORT_DIR>/<date>-CIRM-Person-<id>.md` with Schema v2
+frontmatter and source ids back to CIRM. Names, orgs, handles, emails, phone
+numbers and raw message text are redacted, and the note is rebuilt and
+hash-checked at finalize. The database follows the same frontmatter contract;
+see [docs/VAULT_SCHEMA.md](docs/VAULT_SCHEMA.md).
+
+## Extraction evaluation
+
+`tests/fixtures/eval_threads.json` holds synthetic threads with gold
+commitments, memories and episodes. Recorded model outputs in
+`src/crm_mcp/eval_snapshots.json` run through the real parsing path and are
+scored for commitment precision/recall/F1, epistemic accuracy and episode
+coherence. The gate fails on regression. After changing a prompt or schema,
+re-record with `uv run python scripts/record_eval_snapshots.py --live` and
+commit the snapshots with the change.
+
+## Knowledge graph (v0.6.0)
+
+CIRM's graph is relationship structure, not a second semantic memory. Nodes are
+people, organizations, and projects. Edges use a closed relation set and the
+same epistemic labels as memories (`verified`, `stated`, `inferred`). Inferred
+edges stay labeled and are not promotion-eligible.
+
+```bash
+# approve in Notion, then finalize
+# register_entity / assert_edge / graph_neighborhood
+```
+
+- `register_entity` creates an organization or project. The approval card has a
+  name hash, not the name.
+- `assert_edge` links two live nodes. `supersedes_edge_id` corrects an edge
+  without deleting the old row.
+- `graph_neighborhood` returns at most two hops of active edges.
+- Add `register_entity` and `assert_edge` to the Notion approvals Tool select.
+- Apply migration `010_knowledge_graph.sql`.
+
+## Tests
+
+```bash
+CRM_DB_URL=postgresql://crm_app:REPLACE_ME@localhost:5432/crm uv run python -m pytest -q
+```
+
+CI runs the suite against Postgres 16 + pgvector, the eval gate, and a
+gitleaks scan of the full history. See [SECURITY.md](SECURITY.md) to report a
+vulnerability.
+
+## License
+
+[MIT](LICENSE).

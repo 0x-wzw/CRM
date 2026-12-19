@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "crm": {
+      "type": "streamable-http",
+      "url": "http://PRIVATE_IP:8765/mcp",
+      "headers": {
+        "Authorization": "Bearer ${CRM_MCP_TOKEN}"
+      }
+    }
+  }
+}

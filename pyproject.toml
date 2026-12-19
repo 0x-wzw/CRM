@@ -1,0 +1,28 @@
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+
+[project]
+name = "crm-mcp"
+version = "0.7.0"
+description = "Conversation CRM MCP server — extraction, promotion and monitoring"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "asyncpg>=0.32.0",
+    "httpx>=0.28.1",
+    "mcp>=2.3.0,<3.0.0",
+    "psycopg2-binary>=2.9.13",
+    "pydantic>=2.14.3",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "python-dotenv>=1.2.4",
+]
+
+[project.scripts]
+crm-mcp = "crm_mcp.cli:main"
+crm-eval = "crm_mcp.eval_harness:main"
+crm-freshness = "crm_mcp.freshness:main"

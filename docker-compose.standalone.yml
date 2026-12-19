@@ -1,0 +1,94 @@
+# Standalone deployment: everything CIRM needs in one Compose project.
+#
+#   db       Postgres 16 + pgvector, data in the `pgdata` volume
+#   migrate  one-shot: applies migrations as crm_migrator, then exits
+#   mcp      MCP server (streamable HTTP, bearer auth) as crm_app
+#   worker   hourly promotion cycle + freshness check as crm_app
+#
+# Setup (see DOCKER.md):
+#   cp .env.example .env   # set the "Standalone container" section + CRM_MCP_TOKEN
+#   docker compose -f docker-compose.standalone.yml up -d --build
+#
+# Nothing listens on 0.0.0.0 on the host. The MCP port and the database port
+# (for your ingest gateway) are published on loopback unless you set
+# CIRM_BIND_IP / CIRM_DB_BIND_IP to a private (tailnet/VPN) address.
+name: cirm
+
+x-cirm-app: &cirm-app
+  build: .
+  image: cirm-mcp:local
+  env_file:
+    - path: .env
+      required: false
+  restart: unless-stopped
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: crm
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${CIRM_DB_SUPERUSER_PASSWORD:?Set CIRM_DB_SUPERUSER_PASSWORD in .env}
+      CIRM_MIGRATOR_PASSWORD: ${CIRM_MIGRATOR_PASSWORD:?Set CIRM_MIGRATOR_PASSWORD in .env}
+      CIRM_APP_PASSWORD: ${CIRM_APP_PASSWORD:?Set CIRM_APP_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "${CIRM_DB_BIND_IP:-127.0.0.1}:${CIRM_DB_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d crm"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *cirm-app
+    command: ["python", "scripts/migrate.py"]
+    environment:
+      CRM_DB_URL: postgresql://crm_migrator:${CIRM_MIGRATOR_PASSWORD}@db:5432/crm
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    restart: "no"
+
+  mcp:
+    <<: *cirm-app
+    environment:
+      CRM_DB_URL: postgresql://crm_app:${CIRM_APP_PASSWORD}@db:5432/crm
+      # Listen on every interface inside the container only; the publish below
+      # is the real bind. CRM_MCP_TOKEN (from .env) is required: the server
+      # refuses to start without it.
+      CRM_MCP_HOST: 0.0.0.0
+      CRM_MCP_ALLOW_INSECURE_BIND: "1"
+      CRM_MCP_PORT: "8765"
+      CRM_MCP_TOKEN: ${CRM_MCP_TOKEN:?Set CRM_MCP_TOKEN in .env}
+      CIRM_VAULT_ROOT: /vault
+    volumes:
+      - ${CIRM_VAULT_DIR:-vault}:/vault
+    ports:
+      - "${CIRM_BIND_IP:-127.0.0.1}:${CIRM_MCP_PUBLISH_PORT:-8765}:8765"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *cirm-app
+    command: ["python", "scripts/cirm_worker.py"]
+    environment:
+      CRM_DB_URL: postgresql://crm_app:${CIRM_APP_PASSWORD}@db:5432/crm
+      CIRM_VAULT_ROOT: /vault
+    volumes:
+      - ${CIRM_VAULT_DIR:-vault}:/vault
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  vault:

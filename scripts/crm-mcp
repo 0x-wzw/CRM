@@ -1,0 +1,53 @@
+#!/bin/sh
+# crm-mcp CLI wrapper. Usage: ./scripts/crm-mcp status [--json]
+# Delegates to crm_mcp.cli; honors the first positional command for clarity.
+set -e
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
+if [ -x "$ROOT/.venv/bin/python" ]; then
+    PY="$ROOT/.venv/bin/python"
+else
+    PY="python3"
+fi
+case "${1:-}" in
+    status)
+        shift
+        exec "$PY" -m crm_mcp.cli "$@"
+        ;;
+    contacts)
+        shift
+        exec "$PY" -m crm_mcp.contacts_cli "$@"
+        ;;
+    eval)
+        shift
+        exec "$PY" -m crm_mcp.eval_harness "$@"
+        ;;
+    freshness)
+        shift
+        exec "$PY" -m crm_mcp.freshness "$@"
+        ;;
+    promote)
+        shift
+        exec "$PY" -m crm_mcp.cli promote "$@"
+        ;;
+    finalize)
+        shift
+        exec "$PY" -m crm_mcp.cli finalize "$@"
+        ;;
+    schema-check)
+        shift
+        exec "$PY" -m crm_mcp.cli schema-check "$@"
+        ;;
+    *)
+        echo "Usage: crm-mcp {status|contacts|eval|freshness|promote|finalize|schema-check} [options]" >&2
+        echo "  status     — last ingest, canary freshness, promotion cycle, open commitments" >&2
+        echo "  contacts   — preview/enrich/export (approval-gated writes)" >&2
+        echo "  eval       — extraction eval gate (--gate, --live, --json)" >&2
+        echo "  freshness  — canary staleness check (exit 1 when stale)" >&2
+        echo "  promote    — one raw-to-episode promotion cycle" >&2
+        echo "  finalize   — finalize a Notion-approved write by request id" >&2
+        echo "  schema-check — Schema v2 conformance of CIRM rows (exit 1 on vocab drift)" >&2
+        exit 2
+        ;;
+esac

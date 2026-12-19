@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks (full history)
+        env:
+          GITLEAKS_VERSION: 8.28.0
+        run: |
+          curl -sSfL -o gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar xzf gl.tgz gitleaks
+          ./gitleaks git . --redact --exit-code 1
+
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: crm_app
+          # Ephemeral per-run password. Not a credential that exists outside CI.
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_DB: crm
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U crm_app -d crm"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      CRM_DB_URL: postgresql://crm_app:ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/crm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv python install 3.11
+      - run: uv sync --frozen
+      - name: Apply DB migrations
+        run: PYTHONPATH=src uv run python scripts/migrate.py
+      - name: Unit tests
+        run: uv run python -m pytest -q
+      - name: Extraction eval gate (deterministic replay, no API spend)
+        run: uv run python -m crm_mcp.eval_harness --replay --gate
+        env:
+          PYTHONPATH: src

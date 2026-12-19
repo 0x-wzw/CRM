@@ -1,0 +1,305 @@
+{
+  "version": "1.0",
+  "description": "Extraction eval fixtures: 20 redacted conversation threads with gold commitments/memories/episodes. Handles and content are redacted/synthetic; structure mirrors real threads. Used by crm_mcp.eval_harness as a CI gate.",
+  "fixtures": [
+    {
+      "id": "t01",
+      "channel": "whatsapp",
+      "thread_id": "redacted-thread-01",
+      "messages": [
+        {"message_key": "t01-m1", "sender_handle": "@redacted_alice", "direction": "in", "content": "I'll send the signed contract by Friday, Nov 21.", "ts": "2026-11-16T09:00:00+00:00"},
+        {"message_key": "t01-m2", "sender_handle": "@me", "direction": "out", "content": "Great, thanks. I'll review it same day.", "ts": "2026-11-16T09:05:00+00:00"},
+        {"message_key": "t01-m3", "sender_handle": "@redacted_alice", "direction": "in", "content": "Also I'm VP Engineering at Acme Corp.", "ts": "2026-11-16T09:07:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "send the signed contract by Friday", "direction": "they_owe", "owner_handle": "@redacted_alice", "due_date": "2026-11-21"},
+        {"what": "review the contract same day", "direction": "we_owe", "owner_handle": "@me", "due_date": "2026-11-21"}
+      ],
+      "expected_memories": [
+        {"content": "VP Engineering at Acme Corp", "person_handle": "@redacted_alice", "epistemic": "stated", "kind": "relational"}
+      ],
+      "expected_episode": {"topic": "contract signing", "key_points": ["signed contract Friday", "same-day review"]}
+    },
+    {
+      "id": "t02",
+      "channel": "whatsapp",
+      "thread_id": "redacted-thread-02",
+      "messages": [
+        {"message_key": "t02-m1", "sender_handle": "@redacted_bob", "direction": "in", "content": "We should explore a partnership sometime.", "ts": "2026-11-16T10:00:00+00:00"},
+        {"message_key": "t02-m2", "sender_handle": "@me", "direction": "out", "content": "Agreed, let's keep it in mind.", "ts": "2026-11-16T10:02:00+00:00"}
+      ],
+      "expected_commitments": [],
+      "expected_memories": [],
+      "expected_episode": {"topic": "partnership exploration", "key_points": []}
+    },
+    {
+      "id": "t03",
+      "channel": "email",
+      "thread_id": "redacted-thread-03",
+      "messages": [
+        {"message_key": "t03-m1", "sender_handle": "@redacted_carol", "direction": "in", "content": "I will send the Q3 invoice by end of week.", "ts": "2026-11-15T14:00:00+00:00"},
+        {"message_key": "t03-m2", "sender_handle": "@redacted_carol", "direction": "in", "content": "Our finance team closes on Thursdays.", "ts": "2026-11-15T14:01:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "send the Q3 invoice by end of week", "direction": "they_owe", "owner_handle": "@redacted_carol", "due_date": null}
+      ],
+      "expected_memories": [
+        {"content": "Finance team closes on Thursdays", "person_handle": "@redacted_carol", "epistemic": "stated", "kind": "contextual"}
+      ],
+      "expected_episode": {"topic": "Q3 invoice", "key_points": ["Q3 invoice by end of week"]}
+    },
+    {
+      "id": "t04",
+      "channel": "telegram",
+      "thread_id": "redacted-thread-04",
+      "messages": [
+        {"message_key": "t04-m1", "sender_handle": "@redacted_dan", "direction": "in", "content": "I can't make Tuesday. Can we move to Wednesday?", "ts": "2026-11-16T08:00:00+00:00"},
+        {"message_key": "t04-m2", "sender_handle": "@me", "direction": "out", "content": "Wednesday works. I'll send the new invite.", "ts": "2026-11-16T08:10:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "send the new meeting invite", "direction": "we_owe", "owner_handle": "@me", "due_date": null}
+      ],
+      "expected_memories": [],
+      "expected_episode": {"topic": "meeting reschedule", "key_points": ["move to Wednesday"]}
+    },
+    {
+      "id": "t05",
+      "channel": "whatsapp",
+      "thread_id": "redacted-thread-05",
+      "messages": [
+        {"message_key": "t05-m1", "sender_handle": "@redacted_erin", "direction": "in", "content": "I confirmed with the vendor — the price is $12k.", "ts": "2026-11-14T11:00:00+00:00"},
+        {"message_key": "t05-m2", "sender_handle": "@redacted_erin", "direction": "in", "content": "I think they'd go lower if we push.", "ts": "2026-11-14T11:02:00+00:00"}
+      ],
+      "expected_commitments": [],
+      "expected_memories": [
+        {"content": "Vendor price is $12k (confirmed)", "person_handle": "@redacted_erin", "epistemic": "verified", "kind": "relational"},
+        {"content": "Vendor might go lower if pushed", "person_handle": "@redacted_erin", "epistemic": "inferred", "kind": "contextual"}
+      ],
+      "expected_episode": {"topic": "vendor pricing", "key_points": ["price $12k confirmed"]}
+    },
+    {
+      "id": "t06",
+      "channel": "feishu",
+      "thread_id": "redacted-thread-06",
+      "messages": [
+        {"message_key": "t06-m1", "sender_handle": "@redacted_frank", "direction": "in", "content": "I promise to deliver the design files tomorrow morning.", "ts": "2026-11-16T16:00:00+00:00"},
+        {"message_key": "t06-m2", "sender_handle": "@me", "direction": "out", "content": "Thanks, we'll start implementation once we have them.", "ts": "2026-11-16T16:05:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "deliver the design files tomorrow morning", "direction": "they_owe", "owner_handle": "@redacted_frank", "due_date": null}
+      ],
+      "expected_memories": [],
+      "expected_episode": {"topic": "design file delivery", "key_points": ["design files tomorrow morning"]}
+    },
+    {
+      "id": "t07",
+      "channel": "whatsapp",
+      "thread_id": "redacted-thread-07",
+      "messages": [
+        {"message_key": "t07-m1", "sender_handle": "@redacted_grace", "direction": "in", "content": "I'll follow up with the client after the holiday.", "ts": "2026-11-13T12:00:00+00:00"},
+        {"message_key": "t07-m2", "sender_handle": "@redacted_grace", "direction": "in", "content": "Client usually replies within two days.", "ts": "2026-11-13T12:01:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "follow up with the client after the holiday", "direction": "they_owe", "owner_handle": "@redacted_grace", "due_date": null}
+      ],
+      "expected_memories": [
+        {"content": "Client usually replies within two days", "person_handle": "@redacted_grace", "epistemic": "stated", "kind": "contextual"}
+      ],
+      "expected_episode": {"topic": "client follow-up", "key_points": ["follow up after holiday"]}
+    },
+    {
+      "id": "t08",
+      "channel": "email",
+      "thread_id": "redacted-thread-08",
+      "messages": [
+        {"message_key": "t08-m1", "sender_handle": "@redacted_heidi", "direction": "in", "content": "We might hire two engineers next quarter.", "ts": "2026-11-12T09:00:00+00:00"},
+        {"message_key": "t08-m2", "sender_handle": "@me", "direction": "out", "content": "Noted, keep us posted.", "ts": "2026-11-12T09:30:00+00:00"}
+      ],
+      "expected_commitments": [],
+      "expected_memories": [
+        {"content": "Might hire two engineers next quarter", "person_handle": "@redacted_heidi", "epistemic": "inferred", "kind": "contextual"}
+      ],
+      "expected_episode": {"topic": "hiring plans", "key_points": []}
+    },
+    {
+      "id": "t09",
+      "channel": "whatsapp",
+      "thread_id": "redacted-thread-09",
+      "messages": [
+        {"message_key": "t09-m1", "sender_handle": "@redacted_ivan", "direction": "in", "content": "I'll wire the deposit today, expect it by 5pm.", "ts": "2026-11-16T07:00:00+00:00"},
+        {"message_key": "t09-m2", "sender_handle": "@me", "direction": "out", "content": "Perfect. I'll send the receipt once it lands.", "ts": "2026-11-16T07:02:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "wire the deposit by 5pm", "direction": "they_owe", "owner_handle": "@redacted_ivan", "due_date": null},
+        {"what": "send the receipt once deposit lands", "direction": "we_owe", "owner_handle": "@me", "due_date": null}
+      ],
+      "expected_memories": [],
+      "expected_episode": {"topic": "deposit wire", "key_points": ["deposit by 5pm", "receipt after"]}
+    },
+    {
+      "id": "t10",
+      "channel": "telegram",
+      "thread_id": "redacted-thread-10",
+      "messages": [
+        {"message_key": "t10-m1", "sender_handle": "@redacted_judy", "direction": "in", "content": "I moved to Berlin last month.", "ts": "2026-11-10T10:00:00+00:00"},
+        {"message_key": "t10-m2", "sender_handle": "@redacted_judy", "direction": "in", "content": "I'll send you my new address.", "ts": "2026-11-10T10:01:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "send new address", "direction": "they_owe", "owner_handle": "@redacted_judy", "due_date": null}
+      ],
+      "expected_memories": [
+        {"content": "Moved to Berlin last month", "person_handle": "@redacted_judy", "epistemic": "stated", "kind": "relational"}
+      ],
+      "expected_episode": {"topic": "relocation", "key_points": ["moved to Berlin"]}
+    },
+    {
+      "id": "t11",
+      "channel": "whatsapp",
+      "thread_id": "redacted-thread-11",
+      "messages": [
+        {"message_key": "t11-m1", "sender_handle": "@redacted_kevin", "direction": "in", "content": "I can review the draft if you want.", "ts": "2026-11-16T13:00:00+00:00"},
+        {"message_key": "t11-m2", "sender_handle": "@me", "direction": "out", "content": "Yes please, send notes by Thursday.", "ts": "2026-11-16T13:05:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "review the draft", "direction": "they_owe", "owner_handle": "@redacted_kevin", "due_date": null},
+        {"what": "send notes by Thursday", "direction": "we_owe", "owner_handle": "@me", "due_date": null}
+      ],
+      "expected_memories": [],
+      "expected_episode": {"topic": "draft review", "key_points": ["review by Thursday"]}
+    },
+    {
+      "id": "t12",
+      "channel": "email",
+      "thread_id": "redacted-thread-12",
+      "messages": [
+        {"message_key": "t12-m1", "sender_handle": "@redacted_laura", "direction": "in", "content": "The board approved the merger on Monday.", "ts": "2026-11-09T15:00:00+00:00"},
+        {"message_key": "t12-m2", "sender_handle": "@redacted_laura", "direction": "in", "content": "I'll circulate the minutes this week.", "ts": "2026-11-09T15:01:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "circulate the board minutes this week", "direction": "they_owe", "owner_handle": "@redacted_laura", "due_date": null}
+      ],
+      "expected_memories": [
+        {"content": "Board approved the merger on Monday", "person_handle": "@redacted_laura", "epistemic": "verified", "kind": "decision"}
+      ],
+      "expected_episode": {"topic": "merger approval", "key_points": ["board approved merger"]}
+    },
+    {
+      "id": "t13",
+      "channel": "whatsapp",
+      "thread_id": "redacted-thread-13",
+      "messages": [
+        {"message_key": "t13-m1", "sender_handle": "@redacted_mike", "direction": "in", "content": "I will not be able to attend the conference.", "ts": "2026-11-08T11:00:00+00:00"},
+        {"message_key": "t13-m2", "sender_handle": "@redacted_mike", "direction": "in", "content": "Maybe I'll watch the recording later.", "ts": "2026-11-08T11:01:00+00:00"}
+      ],
+      "expected_commitments": [],
+      "expected_memories": [
+        {"content": "Cannot attend the conference", "person_handle": "@redacted_mike", "epistemic": "stated", "kind": "contextual"}
+      ],
+      "expected_episode": {"topic": "conference attendance", "key_points": []}
+    },
+    {
+      "id": "t14",
+      "channel": "feishu",
+      "thread_id": "redacted-thread-14",
+      "messages": [
+        {"message_key": "t14-m1", "sender_handle": "@redacted_nina", "direction": "in", "content": "I'll update the roadmap and share it by Friday.", "ts": "2026-11-16T06:00:00+00:00"},
+        {"message_key": "t14-m2", "sender_handle": "@me", "direction": "out", "content": "I'll add the customer feedback section.", "ts": "2026-11-16T06:10:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "update the roadmap and share by Friday", "direction": "they_owe", "owner_handle": "@redacted_nina", "due_date": null},
+        {"what": "add the customer feedback section", "direction": "we_owe", "owner_handle": "@me", "due_date": null}
+      ],
+      "expected_memories": [],
+      "expected_episode": {"topic": "roadmap update", "key_points": ["roadmap by Friday"]}
+    },
+    {
+      "id": "t15",
+      "channel": "whatsapp",
+      "thread_id": "redacted-thread-15",
+      "messages": [
+        {"message_key": "t15-m1", "sender_handle": "@redacted_omar", "direction": "in", "content": "I heard they're laying people off — probably 10% of staff.", "ts": "2026-11-07T09:00:00+00:00"},
+        {"message_key": "t15-m2", "sender_handle": "@me", "direction": "out", "content": "That's just a rumor for now.", "ts": "2026-11-07T09:05:00+00:00"}
+      ],
+      "expected_commitments": [],
+      "expected_memories": [
+        {"content": "Rumor of 10% layoffs", "person_handle": "@redacted_omar", "epistemic": "inferred", "kind": "contextual"}
+      ],
+      "expected_episode": {"topic": "layoff rumor", "key_points": []}
+    },
+    {
+      "id": "t16",
+      "channel": "telegram",
+      "thread_id": "redacted-thread-16",
+      "messages": [
+        {"message_key": "t16-m1", "sender_handle": "@redacted_paula", "direction": "in", "content": "I need the report by end of day — can you send it?", "ts": "2026-11-16T05:00:00+00:00"},
+        {"message_key": "t16-m2", "sender_handle": "@me", "direction": "out", "content": "Yes, I'll have it to you by 6pm.", "ts": "2026-11-16T05:02:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "send the report by 6pm", "direction": "we_owe", "owner_handle": "@me", "due_date": null}
+      ],
+      "expected_memories": [],
+      "expected_episode": {"topic": "report delivery", "key_points": ["report by 6pm"]}
+    },
+    {
+      "id": "t17",
+      "channel": "whatsapp",
+      "thread_id": "redacted-thread-17",
+      "messages": [
+        {"message_key": "t17-m1", "sender_handle": "@redacted_quinn", "direction": "in", "content": "I'll introduce you to the CTO next week.", "ts": "2026-11-11T10:00:00+00:00"},
+        {"message_key": "t17-m2", "sender_handle": "@redacted_quinn", "direction": "in", "content": "She's based in London.", "ts": "2026-11-11T10:01:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "introduce you to the CTO next week", "direction": "they_owe", "owner_handle": "@redacted_quinn", "due_date": null}
+      ],
+      "expected_memories": [
+        {"content": "CTO is based in London", "person_handle": "@redacted_quinn", "epistemic": "stated", "kind": "relational"}
+      ],
+      "expected_episode": {"topic": "CTO introduction", "key_points": ["introduce CTO next week"]}
+    },
+    {
+      "id": "t18",
+      "channel": "email",
+      "thread_id": "redacted-thread-18",
+      "messages": [
+        {"message_key": "t18-m1", "sender_handle": "@redacted_rachel", "direction": "in", "content": "Our contract renews automatically in December unless cancelled.", "ts": "2026-11-06T12:00:00+00:00"},
+        {"message_key": "t18-m2", "sender_handle": "@me", "direction": "out", "content": "Thanks for the heads up.", "ts": "2026-11-06T12:30:00+00:00"}
+      ],
+      "expected_commitments": [],
+      "expected_memories": [
+        {"content": "Contract renews automatically in December unless cancelled", "person_handle": "@redacted_rachel", "epistemic": "stated", "kind": "relational"}
+      ],
+      "expected_episode": {"topic": "contract renewal", "key_points": ["auto-renews in December"]}
+    },
+    {
+      "id": "t19",
+      "channel": "whatsapp",
+      "thread_id": "redacted-thread-19",
+      "messages": [
+        {"message_key": "t19-m1", "sender_handle": "@redacted_steve", "direction": "in", "content": "I'll pick up the tickets tonight.", "ts": "2026-11-16T15:00:00+00:00"},
+        {"message_key": "t19-m2", "sender_handle": "@me", "direction": "out", "content": "I'll book the hotel.", "ts": "2026-11-16T15:01:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "pick up the tickets tonight", "direction": "they_owe", "owner_handle": "@redacted_steve", "due_date": null},
+        {"what": "book the hotel", "direction": "we_owe", "owner_handle": "@me", "due_date": null}
+      ],
+      "expected_memories": [],
+      "expected_episode": {"topic": "travel arrangements", "key_points": ["tickets tonight", "hotel booking"]}
+    },
+    {
+      "id": "t20",
+      "channel": "feishu",
+      "thread_id": "redacted-thread-20",
+      "messages": [
+        {"message_key": "t20-m1", "sender_handle": "@redacted_tina", "direction": "in", "content": "The API migration is scheduled for next sprint.", "ts": "2026-11-05T09:00:00+00:00"},
+        {"message_key": "t20-m2", "sender_handle": "@redacted_tina", "direction": "in", "content": "I'll send the migration guide beforehand.", "ts": "2026-11-05T09:01:00+00:00"}
+      ],
+      "expected_commitments": [
+        {"what": "send the migration guide beforehand", "direction": "they_owe", "owner_handle": "@redacted_tina", "due_date": null}
+      ],
+      "expected_memories": [
+        {"content": "API migration scheduled for next sprint", "person_handle": "@redacted_tina", "epistemic": "stated", "kind": "decision"}
+      ],
+      "expected_episode": {"topic": "API migration", "key_points": ["migration next sprint"]}
+    }
+  ]
+}
