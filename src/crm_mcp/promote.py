@@ -13,6 +13,11 @@ from crm_mcp.extract import (
     extract_memories,
 )
 
+# Contextual layer: every promotion cycle also contextualises new episodes
+# (mentions + embeddings) and refreshes hidden-link candidates.
+from crm_mcp.context import build_context
+from crm_mcp.links import infer_hidden_links, reconcile_candidates
+
 PROMOTION_MARKER_CHANNEL = "__promotion__"
 
 
@@ -279,6 +284,10 @@ async def run_promotion_cycle() -> dict:
             "retention": await retention_sweep(conn),
             # Schema v2: persons.vault_created = earliest real message date.
             "persons_dated": await conn.fetchval("SELECT cirm_v2_refresh_person_created()"),
+            # Contextual layer (v0.8.0): mentions + embeddings, then hidden links.
+            "context": await build_context(conn),
+            "hidden_links": await infer_hidden_links(conn),
+            "reconciled_links": await reconcile_candidates(conn),
         }
         await _record_promotion_cycle(conn, results)
         return results
