@@ -55,15 +55,23 @@ def main(argv: list[str] | None = None) -> int:
     Path(log_dir).mkdir(parents=True, exist_ok=True)
     for name, text in rendered.items():
         target = dest / name
-        target.write_text(text)
+        target.write_text(text, encoding="utf-8")
         print(f"wrote {target}")
     print("Secrets stay in .env (CRM_DB_URL, CRM_MCP_TOKEN, NOTION_API_TOKEN).")
-    print("Load from a normal Terminal:")
-    uid = os.getuid()
-    for name in rendered:
-        label = name.replace(".plist", "")
-        print(f"  launchctl bootstrap gui/{uid} {dest / name}")
-        print(f"  launchctl kickstart -k gui/{uid}/{label}")
+    if args.load and sys.platform != "darwin":
+        print("--load requires macOS (launchctl). On Linux use "
+              "scripts/install_systemd.py, or run cron/timers manually.", file=sys.stderr)
+        return 2
+    if sys.platform == "darwin":
+        print("Load from a normal Terminal:")
+        uid = os.getuid()
+        for name in rendered:
+            label = name.replace(".plist", "")
+            print(f"  launchctl bootstrap gui/{uid} {dest / name}")
+            print(f"  launchctl kickstart -k gui/{uid}/{label}")
+    else:
+        print("This host is not macOS; plists were rendered for inspection only "
+              "(see scripts/install_systemd.py for Linux scheduling).")
     if args.load:
         import subprocess
         uid = os.getuid()

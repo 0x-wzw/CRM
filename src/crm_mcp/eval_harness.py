@@ -296,7 +296,7 @@ def aggregate(scores: list[FixtureScore], mode: str, thresholds: dict | None = N
 
 
 def load_fixtures(path: Path = FIXTURES_PATH) -> list[dict]:
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     fixtures = data["fixtures"]
     if len(fixtures) < 20:
         raise ValueError(f"expected >= 20 fixtures, got {len(fixtures)}")
@@ -305,7 +305,7 @@ def load_fixtures(path: Path = FIXTURES_PATH) -> list[dict]:
 
 def load_snapshots(path: Path = SNAPSHOTS_PATH) -> dict:
     """Return {fixture_id: recorded_model_output}."""
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     return data.get("snapshots", data)
 
 

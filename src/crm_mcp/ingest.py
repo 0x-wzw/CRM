@@ -5,12 +5,12 @@ Any messaging gateway can feed CIRM: pass objects that satisfy the
 """
 import asyncio, uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Optional, Protocol
 
 import asyncpg
 
-from crm_mcp.db import database_url
+from crm_mcp.db import connect
 from crm_mcp.freshness import touch_ingest
 
 class MessageEvent(Protocol):
@@ -101,9 +101,11 @@ async def write_raw_message(
     content = getattr(event, "text", "") or ""
     ts = getattr(event, "timestamp", None)
     if isinstance(ts, (int, float)):
-        ts = datetime.fromtimestamp(ts)
+        # Ledger timestamps are UTC; naive fromtimestamp() would encode the
+        # host's local time as if it were UTC on non-UTC machines.
+        ts = datetime.fromtimestamp(ts, tz=timezone.utc)
     elif ts is None:
-        ts = datetime.now()
+        ts = datetime.now(timezone.utc)
 
     try:
         await conn.execute(
@@ -126,7 +128,7 @@ async def process_event(event: "MessageEvent") -> bool:
     if not meta.thread_id:
         return False
     key = message_key(event, meta)
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     try:
         inserted = await write_raw_message(event, meta, key, conn)
         if inserted:
@@ -140,7 +142,7 @@ async def process_event(event: "MessageEvent") -> bool:
 # --- For background worker / batch ingestion ---
 async def process_events_batch(events: list["MessageEvent"]) -> int:
     """Process multiple events on one connection. Returns inserted count."""
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     try:
         inserted = 0
         for ev in events:

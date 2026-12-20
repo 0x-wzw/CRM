@@ -22,7 +22,7 @@ async def main():
             print(f"skip  {f.name}")
             continue
         async with conn.transaction():
-            await conn.execute(f.read_text())
+            await conn.execute(f.read_text(encoding="utf-8"))
             await conn.execute("INSERT INTO schema_migrations (name) VALUES ($1)", f.name)
         print(f"applied {f.name}")
     await conn.close()

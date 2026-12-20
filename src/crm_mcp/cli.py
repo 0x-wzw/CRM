@@ -2,17 +2,31 @@
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime, timezone
 
 import asyncpg
 
-from crm_mcp.db import database_url
+from crm_mcp.compat import ensure_utf8_stdio
+from crm_mcp.db import connect, database_url
 from crm_mcp.freshness import (
     CANARY_CHANNEL,
     FRESHNESS_SLO_SECONDS,
     check_freshness,
 )
 from crm_mcp.promote import PROMOTION_MARKER_CHANNEL
+
+# Failure modes that mean "environment/DB problem", reported as one clean
+# stderr line instead of a traceback: missing CRM_DB_URL, unreachable or
+# refusing Postgres, protocol-level errors. (TimeoutError ⊂ OSError on 3.11+.)
+_CLEAN_DB_ERRORS: tuple[type[Exception], ...] = (
+    RuntimeError, ConnectionError, OSError, asyncpg.PostgresError,
+)
+
+
+def _fail(exc: Exception) -> int:
+    print(f"crm-mcp: {exc}", file=sys.stderr)
+    return 1
 
 
 def _fmt(ts) -> str:
@@ -65,7 +79,7 @@ async def get_status(conn: asyncpg.Connection) -> dict:
 
 
 async def get_status_dsn(dsn: str | None = None) -> dict:
-    conn = await asyncpg.connect(dsn or database_url())
+    conn = await connect(dsn)
     try:
         return await get_status(conn)
     finally:
@@ -98,7 +112,7 @@ def render(status: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     import asyncio
-    import sys
+    ensure_utf8_stdio()
     if argv is None:
         argv = sys.argv[1:]
     argv = list(argv)
@@ -110,28 +124,40 @@ def main(argv: list[str] | None = None) -> int:
             print("usage: crm-mcp finalize <request-id>", file=sys.stderr)
             return 2
         from crm_mcp.writes import finalize_approval
-        result = asyncio.run(finalize_approval(argv[1]))
+        try:
+            result = asyncio.run(finalize_approval(argv[1]))
+        except _CLEAN_DB_ERRORS as exc:
+            return _fail(exc)
         print(json.dumps(result, indent=2, default=str))
         return 0 if result.get("status") != "error" else 1
     if argv and argv[0] == "promote":
         from crm_mcp.promote import run_promotion_cycle
-        result = asyncio.run(run_promotion_cycle())
+        try:
+            result = asyncio.run(run_promotion_cycle())
+        except _CLEAN_DB_ERRORS as exc:
+            return _fail(exc)
         print(json.dumps(result, indent=2, default=str))
         return 0
     if argv and argv[0] == "schema-check":
         from crm_mcp.schema_v2 import schema_report
 
         async def _report() -> dict:
-            conn = await asyncpg.connect(database_url())
+            conn = await connect(database_url())
             try:
                 return await schema_report(conn)
             finally:
                 await conn.close()
 
-        report = asyncio.run(_report())
+        try:
+            report = asyncio.run(_report())
+        except _CLEAN_DB_ERRORS as exc:
+            return _fail(exc)
         print(json.dumps(report, indent=2, default=str))
         return 0 if report["conformant"] else 1
-    status = asyncio.run(get_status_dsn())
+    try:
+        status = asyncio.run(get_status_dsn())
+    except _CLEAN_DB_ERRORS as exc:
+        return _fail(exc)
     print(json.dumps(status, indent=2, default=str) if "--json" in argv else render(status))
     # status is informational; freshness alarms are delivered by the alarm job.
     return 0

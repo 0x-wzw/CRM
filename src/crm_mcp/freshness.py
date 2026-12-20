@@ -134,10 +134,10 @@ async def check_freshness(
 
 
 async def check_freshness_dsn(dsn: Optional[str] = None, **kwargs) -> dict:
-    """Convenience: open its own connection (for CLI / launchd alarm job)."""
-    from crm_mcp.db import database_url
+    """Convenience: open its own bounded connection (for CLI / alarm job)."""
+    from crm_mcp.db import connect, database_url
     dsn = dsn or database_url()
-    conn = await asyncpg.connect(dsn)
+    conn = await connect(dsn)
     try:
         return await check_freshness(conn, **kwargs)
     finally:
