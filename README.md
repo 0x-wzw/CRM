@@ -279,6 +279,52 @@ On Windows, run the same commands from Task Scheduler, or use
 
 Ingest stays with your gateway in both modes.
 
+### Upgrading an existing deployment (pre-0.8 installs)
+
+Deployments created before v0.8.0 (bare `mcp.run` launcher, no token auth,
+no contextual layer) upgrade in place — the migration chain is additive and
+`schema_migrations` tracks what is missing:
+
+```bash
+git pull                                   # same remote, fast-forward
+uv sync --frozen                           # deps for the new modules
+pg_dump "$CRM_DB_URL" > ~/cirm-backup-$(date +%Y%m%d-%H%M).sql   # insurance first
+uv run python scripts/migrate.py           # applies 007..011 in order
+```
+
+Then point the service at the new entrypoint. The old `hermes_mcp_launch_*`
+scripts are gone; the HTTP server is `scripts/cirm_http.py`, which loads the
+root `.env` itself and **refuses to bind a private interface without
+`CRM_MCP_TOKEN`** (loopback needs `CRM_MCP_ALLOW_INSECURE_BIND=1`). With
+launchd, repoint the plist argument and add the env keys:
+
+```bash
+/usr/libexec/PlistBuddy -c "Set :ProgramArguments:1 $PWD/scripts/cirm_http.py" \
+  ~/Library/LaunchAgents/<prefix>.crm-mcp-http.plist
+# .env gains: CRM_MCP_TOKEN, CIRM_VAULT_ROOT, CIRM_VAULT_REPORT_DIR,
+#             CIRM_AUTHORSHIP_TAG, CIRM_VAULT_FOLDER_DOMAINS,
+#             CIRM_ONTOLOGY_TAXONOMY, CIRM_SHADOW_CORPUS_DIR
+launchctl bootout gui/$(id -u)/<prefix>.crm-mcp-http 2>/dev/null || true
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<prefix>.crm-mcp-http.plist
+```
+
+Remote clients must add the matching bearer header — an unauthenticated
+`initialize` now returns HTTP 401 by design:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://<host>:<port>/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"probe","version":"0"}}}'
+# expect 401 without Authorization, and an mcp-session-id with it
+```
+
+Verify after restart: `/health` on the API mode or a tools/list call —
+v0.8.1 serves **18 tools** including `resolve_identity`, `hidden_links` and
+`person_context`, and `./scripts/crm-mcp ontology status` should report the
+taxonomy version and label count when `CIRM_ONTOLOGY_TAXONOMY` is set.
+Never run the test suite against a deployment database: the conftest
+autouse fixture truncates every table in `CRM_DB_URL`.
+
 ## Contact enrichment
 
 Stage contacts from Google (`gws people searchContacts`) or macOS Contacts
