@@ -67,17 +67,15 @@ async def tick(stale_is_failure: bool = False) -> bool:
     return ok
 
 
-async def run(interval: int, once: bool) -> int:
-    if once:
-        return 0 if await tick(stale_is_failure=True) else 1
-    stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
+def _install_signal_handlers(loop: asyncio.AbstractEventLoop, stop: asyncio.Event) -> bool:
+    """Register SIGTERM/SIGINT → stop.set(). Returns False when the loop does
+    not support add_signal_handler (Windows Proactor): the caller then gets a
+    legacy signal.signal() fallback so Ctrl+C / taskkill still stop cleanly."""
     try:
         for sig in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(sig, stop.set)
+        return True
     except NotImplementedError:
-        # Windows Proactor loop has no add_signal_handler; fall back to the
-        # legacy signal API so Ctrl+C / taskkill still stop the worker cleanly.
         def _stop(*_: object) -> None:
             stop.set()
         for sig in (signal.SIGTERM, signal.SIGINT):
@@ -85,6 +83,15 @@ async def run(interval: int, once: bool) -> int:
                 signal.signal(sig, _stop)
             except (OSError, ValueError):
                 pass  # e.g. not in the main thread
+        return False
+
+
+async def run(interval: int, once: bool) -> int:
+    if once:
+        return 0 if await tick(stale_is_failure=True) else 1
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    _install_signal_handlers(loop, stop)
     _emit("worker_started", interval_seconds=interval)
     while not stop.is_set():
         await tick()
