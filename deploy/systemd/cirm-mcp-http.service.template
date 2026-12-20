@@ -1,0 +1,18 @@
+[Unit]
+Description=CIRM MCP server (streamable HTTP, bearer auth)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=__REPO_ROOT__
+# Secrets (CRM_DB_URL, CRM_MCP_TOKEN, NOTION_*) stay in the repo .env.
+EnvironmentFile=__REPO_ROOT__/.env
+Environment=PYTHONPATH=__REPO_ROOT__/src
+Environment=CRM_MCP_HOST=__HOST__
+ExecStart=__PYTHON__ __REPO_ROOT__/scripts/cirm_http.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

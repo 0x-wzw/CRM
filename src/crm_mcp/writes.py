@@ -25,7 +25,7 @@ from crm_mcp.approvals import (
     parse_json,
     read_decision,
 )
-from crm_mcp.db import database_url
+from crm_mcp.db import connect, database_url
 from crm_mcp.notion import NotionClient
 from crm_mcp.redact import canonical_hash, sha256_text
 
@@ -491,7 +491,7 @@ async def log_interaction(
         "epistemic": epistemic, "retention_class": retention_class,
     }
     _validate_log_interaction(payload)
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     notion = _notion()
     try:
         person = await conn.fetchrow(
@@ -549,7 +549,7 @@ async def resolve_commitment(
         "resolution_note": resolution_note,
     }
     _validate_resolve_commitment(payload)
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     notion = _notion()
     try:
         row = await conn.fetchrow("SELECT * FROM commitments WHERE id = $1", commitment_id)
@@ -604,7 +604,7 @@ async def merge_persons(
         "target_person_id": target_person_id,
     }
     _validate_merge_persons(payload)
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     notion = _notion()
     try:
         src = await conn.fetchrow("SELECT * FROM persons WHERE id=$1", source_person_id)
@@ -659,7 +659,7 @@ async def correct_memory(
     """Supersede a memory with a correction. Never deletes the original."""
     payload = {"memory_id": memory_id, "correction": correction, "epistemic": epistemic}
     _validate_correct_memory(payload)
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     notion = _notion()
     try:
         row = await conn.fetchrow("SELECT * FROM memories WHERE id=$1", memory_id)
@@ -709,7 +709,7 @@ async def export_to_vault(
     """Promote curated CIRM facts to one PII-redacted vault note."""
     from crm_mcp.vault_export import build_note
 
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     notion = _notion()
     try:
         note = await build_note(conn, person_id)
@@ -787,7 +787,7 @@ async def enrich_contacts(
     from crm_mcp.contacts import build_plan, load_source, stage_records
 
     records = await asyncio.to_thread(load_source, source)
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     notion = _notion()
     try:
         staged = await stage_records(conn, source, records)
@@ -864,7 +864,7 @@ async def register_entity(
         "name": name,
         "organization_id": organization_id or None,
     }
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     notion = _notion()
     try:
         digest = sha256_text((name or "").strip())
@@ -928,7 +928,7 @@ async def assert_edge(
         "source_memory_id": source_memory_id or None,
         "source_episode_id": source_episode_id or None,
     }
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     notion = _notion()
     try:
         src_name = await node_name(conn, src_type, src_id)
@@ -967,7 +967,7 @@ async def assert_edge(
 async def finalize_approval(request_id: str, *, agent: str = "crm-agent") -> dict[str, Any]:
     """Finalize a submitted write once a human decides the Notion card."""
     del agent  # the ledger already names the submitting agent
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     notion = _notion()
     try:
         row = await conn.fetchrow("SELECT * FROM approvals WHERE request_id=$1", request_id)

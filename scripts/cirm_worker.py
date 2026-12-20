@@ -29,8 +29,11 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv(ROOT / ".env")
 
+from crm_mcp.compat import ensure_utf8_stdio  # noqa: E402
 from crm_mcp.freshness import check_freshness_dsn  # noqa: E402
 from crm_mcp.promote import run_promotion_cycle  # noqa: E402
+
+ensure_utf8_stdio()
 
 
 def _emit(event: str, **fields) -> None:
@@ -64,13 +67,31 @@ async def tick(stale_is_failure: bool = False) -> bool:
     return ok
 
 
+def _install_signal_handlers(loop: asyncio.AbstractEventLoop, stop: asyncio.Event) -> bool:
+    """Register SIGTERM/SIGINT → stop.set(). Returns False when the loop does
+    not support add_signal_handler (Windows Proactor): the caller then gets a
+    legacy signal.signal() fallback so Ctrl+C / taskkill still stop cleanly."""
+    try:
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            loop.add_signal_handler(sig, stop.set)
+        return True
+    except NotImplementedError:
+        def _stop(*_: object) -> None:
+            stop.set()
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            try:
+                signal.signal(sig, _stop)
+            except (OSError, ValueError):
+                pass  # e.g. not in the main thread
+        return False
+
+
 async def run(interval: int, once: bool) -> int:
     if once:
         return 0 if await tick(stale_is_failure=True) else 1
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(sig, stop.set)
+    _install_signal_handlers(loop, stop)
     _emit("worker_started", interval_seconds=interval)
     while not stop.is_set():
         await tick()

@@ -23,6 +23,7 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv(ROOT / ".env")
 
+from crm_mcp.compat import ensure_utf8_stdio  # noqa: E402
 from crm_mcp.http_auth import (  # noqa: E402
     build_streamable_app,
     resolve_http_binding_from_env,
@@ -33,6 +34,7 @@ from crm_mcp.mcp_server import mcp  # noqa: E402
 def main() -> None:
     import uvicorn
 
+    ensure_utf8_stdio()
     binding = resolve_http_binding_from_env()
     app = build_streamable_app(mcp, binding)
     auth = "bearer" if binding.token else "disabled (loopback opt-in)"

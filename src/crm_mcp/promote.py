@@ -1,11 +1,12 @@
 """Promotion & retention engine: raw → episodic → relational → action."""
 import asyncio
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import asyncpg
 
+from crm_mcp.db import connect
 from crm_mcp.extract import (
     group_into_episodes,
     extract_commitments,
@@ -13,6 +14,12 @@ from crm_mcp.extract import (
 )
 
 PROMOTION_MARKER_CHANNEL = "__promotion__"
+
+
+def _utcnow() -> datetime:
+    """UTC now. All TIMESTAMPTZ math must use UTC — naive local ``datetime.now()``
+    shifts eligibility and retention windows by the host's UTC offset."""
+    return datetime.now(timezone.utc)
 
 
 async def _record_promotion_cycle(conn: asyncpg.Connection, results: dict) -> None:
@@ -50,7 +57,7 @@ async def promote_raw_to_episodes(conn: asyncpg.Connection, batch_size: int = 50
     Only processes messages not yet linked to an episode.
     """
     # Find raw messages without episode_id, older than eligibility window
-    cutoff = datetime.now() - timedelta(hours=EPISODE_ELIGIBILITY_HOURS)
+    cutoff = _utcnow() - timedelta(hours=EPISODE_ELIGIBILITY_HOURS)
     rows = await conn.fetch(
         """
         SELECT id, channel, thread_id, direction, sender_handle, content, ts, message_key
@@ -134,7 +141,7 @@ async def promote_episodic_to_relational(conn: asyncpg.Connection, batch_size: i
             # Calculate expiry
             expires_at = None
             if mem.retention_class in RETENTION_TTL and RETENTION_TTL[mem.retention_class]:
-                expires_at = datetime.now() + RETENTION_TTL[mem.retention_class]
+                expires_at = _utcnow() + RETENTION_TTL[mem.retention_class]
 
             try:
                 await conn.execute(
@@ -154,7 +161,7 @@ async def promote_episodic_to_relational(conn: asyncpg.Connection, batch_size: i
 async def extract_and_store_commitments(conn: asyncpg.Connection, batch_size: int = 50) -> int:
     """Extract commitments from recent raw messages and store."""
     # Process recent raw messages (last 7 days) not yet processed for commitments
-    cutoff = datetime.now() - timedelta(days=7)
+    cutoff = _utcnow() - timedelta(days=7)
     rows = await conn.fetch(
         """
         SELECT id, channel, thread_id, direction, sender_handle, content, ts, message_key
@@ -243,13 +250,13 @@ async def retention_sweep(conn: asyncpg.Connection) -> dict:
         "UPDATE memories SET epistemic = 'expired' WHERE retention_class = 'casual' AND expires_at IS NOT NULL AND expires_at < now()"
     )
     # Inferred memories past 30d without confirmation → expire
-    inferred_cutoff = datetime.now() - timedelta(days=30)
+    inferred_cutoff = _utcnow() - timedelta(days=30)
     expired_inf = await conn.execute(
         "UPDATE memories SET epistemic = 'expired' WHERE epistemic = 'inferred' AND created_at < $1",
         inferred_cutoff,
     )
     # Temporary memories past 7d → mark expired
-    temp_cutoff = datetime.now() - timedelta(days=7)
+    temp_cutoff = _utcnow() - timedelta(days=7)
     expired_temp = await conn.execute(
         "UPDATE memories SET epistemic = 'expired' WHERE epistemic = 'temporary' AND created_at < $1",
         temp_cutoff,
@@ -262,9 +269,8 @@ async def retention_sweep(conn: asyncpg.Connection) -> dict:
 
 
 async def run_promotion_cycle() -> dict:
-    """Run one full promotion cycle. Called by launchd job."""
-    from crm_mcp.db import database_url
-    conn = await asyncpg.connect(database_url())
+    """Run one full promotion cycle. Called by the scheduler (launchd/systemd/worker)."""
+    conn = await connect()
     try:
         results = {
             "episodes_created": await promote_raw_to_episodes(conn),

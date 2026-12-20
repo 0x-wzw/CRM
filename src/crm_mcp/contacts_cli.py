@@ -13,7 +13,7 @@ import json
 
 import asyncpg
 
-from crm_mcp.db import database_url
+from crm_mcp.db import connect, database_url
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -35,7 +35,7 @@ async def _preview(source: str) -> dict:
     from crm_mcp.contacts import build_plan, load_source, stage_records
 
     records = await asyncio.to_thread(load_source, source)
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     try:
         staged = await stage_records(conn, source, records)
         plan = await build_plan(conn, source if source != "all" else None)

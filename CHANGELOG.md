@@ -1,5 +1,54 @@
 # Changelog
 
+## [0.7.1] — 2026-12-20
+
+### Fixed — cross-platform correctness
+- **UTF-8 file I/O.** Migrations, eval fixtures/snapshots, session backfill
+  and the launchd template round-trip were read/written with the platform
+  locale encoding, which mojibakes or crashes on Windows hosts running
+  cp1252/cp936. Every reader/writer is now explicitly `encoding="utf-8"`.
+- **MCP stdio on Windows.** The stdio transport frames JSON-RPC over stdout,
+  which must be UTF-8; Windows pipes default to a locale encoding. All
+  entrypoints force UTF-8 on stdout/stderr (`crm_mcp.compat.ensure_utf8_stdio`).
+- **UTC timestamps.** `promote.py` and `ingest.py` mixed naive
+  `datetime.now()` / `fromtimestamp()` into TIMESTAMPTZ columns, shifting
+  episode eligibility, commitment windows and retention TTLs by the host's
+  UTC offset (e.g. 8h on a UTC+8 machine). All promotion/ledger timestamps
+  are now tz-aware UTC (`promote._utcnow()`).
+- **`CIRM_VAULT_ROOT` tilde expansion.** The documented `~/Documents/Vault`
+  form never resolved; `~` is now expanded.
+- **Windows-safe worker.** `cirm_worker` no longer crashes on the Proactor
+  loop: signal registration falls back to `signal.signal`.
+- **Bounded DB connects.** New `crm_mcp.db.connect()` caps every connection
+  attempt at 10s; a stalled Postgres fails fast instead of hanging the MCP
+  tool call, ingest tap or promotion cycle.
+- **Clean CLI failures.** `crm-mcp` reports a missing/unreachable database
+  as one stderr line with exit 1 instead of a traceback.
+- **install_launchd off macOS.** `--load` exits with a pointer to
+  `install_systemd` instead of raising `AttributeError` on `os.getuid()`.
+
+### Added — Linux systemd parity
+- `deploy/systemd/` templates render five user units: `cirm-mcp-http.service`
+  and hourly promote/freshness oneshot+timer pairs with `Persistent=true`.
+  Secrets stay in `.env` via `EnvironmentFile=`; the freshness unit's exit 1
+  remains a visible failed oneshot — that failure is the alarm.
+- `scripts/install_systemd.py --host <ip> [--load]` renders into
+  `~/.config/systemd/user`, enables the service and timers, and hints at
+  `loginctl enable-linger` for headless hosts. Verified with
+  `systemd-analyze verify`.
+- `scripts/crm-mcp` gains `migrate`, `http`, `stdio`, `worker`,
+  `install-launchd` and `install-systemd` subcommands plus a `uv run`
+  fallback, making it the single ops entrypoint on macOS and Linux.
+
+### Added — CI
+- `smoke-cross-platform` job (ubuntu/macos/windows): DB-free eval replay
+  gate plus an assertion that the CLI fails cleanly without `CRM_DB_URL`.
+  Checkout uses portable `base64 | tr -d '\n'` (macOS BSD-compatible).
+
+### Docs
+- README: Windows MCP-client stdio config, Linux scheduling section,
+  Windows support statement.
+
 ## [0.7.0] — 2026-12-19
 
 ### Added — standalone container

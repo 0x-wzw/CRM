@@ -1,0 +1,13 @@
+[Unit]
+Description=CIRM freshness check (exits 1 when the ingest canary is stale - that failure is the alarm)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=__REPO_ROOT__
+EnvironmentFile=__REPO_ROOT__/.env
+Environment=PYTHONPATH=__REPO_ROOT__/src
+# A non-zero exit means the alarm fired; it stays visible as a failed
+# oneshot in `systemctl --user list-units` on purpose. Do not add a
+# SuccessExitStatus directive here - that would silence the alarm.
+ExecStart=__PYTHON__ __REPO_ROOT__/scripts/run_freshness.py
