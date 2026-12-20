@@ -59,7 +59,7 @@ def render_templates(
     rendered: dict[str, str] = {}
     for agent, label in zip(AGENTS, names):
         path = root / f"{agent}.plist.template"
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         for key, value in subs.items():
             text = text.replace(key, _xml(value))
         if "__" in text:

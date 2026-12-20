@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly CIRM promotion cycle
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=cirm-promote.service
+
+[Install]
+WantedBy=timers.target

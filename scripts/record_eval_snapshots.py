@@ -55,7 +55,7 @@ async def main() -> int:
     target.write_text(json.dumps({
         "_meta": "Recorded live model outputs. Regenerate on prompt changes via scripts/record_eval_snapshots.py --live.",
         "snapshots": out,
-    }, indent=2) + "\n")
+    }, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {target}")
     return 0
 

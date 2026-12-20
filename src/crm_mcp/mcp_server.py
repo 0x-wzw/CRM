@@ -5,7 +5,7 @@ from typing import Optional
 import asyncpg
 from mcp.server.mcpserver import MCPServer
 
-from crm_mcp.db import database_url
+from crm_mcp.db import connect
 
 mcp = MCPServer("crm")
 
@@ -28,7 +28,7 @@ async def search_contacts(query: str, limit: int = 10) -> list[dict]:
     Returns: [{person_id, display_name, org, handles: [{channel, handle}], last_seen}]
     """
     import json
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     try:
         rows = await conn.fetch(
             """
@@ -70,7 +70,7 @@ async def get_briefing(person_id: str) -> dict:
     identity + handles + relational memories + recent episodes + open commitments + graph neighbors.
     Agents never dump whole histories — this IS the context.
     """
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     try:
         # Person + handles
         person = await conn.fetchrow(
@@ -161,7 +161,7 @@ async def graph_neighborhood(entity_type: str, entity_id: str, depth: int = 1) -
     """
     from crm_mcp.graph import neighborhood
 
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     try:
         return await neighborhood(conn, entity_type, entity_id, depth=depth)
     finally:
@@ -173,7 +173,7 @@ async def thread_history(thread_id: str, channel: Optional[str] = None, limit: i
     """
     Raw message ledger for a thread (chronological). For drilling into an episode.
     """
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     try:
         if channel:
             rows = await conn.fetch(
@@ -207,7 +207,7 @@ async def open_commitments(person_id: Optional[str] = None) -> list[dict]:
     """
     All open commitments (optionally filtered to one person). For radar/follow-up.
     """
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     try:
         if person_id:
             rows = await conn.fetch(
@@ -238,7 +238,7 @@ async def open_commitments(person_id: Optional[str] = None) -> list[dict]:
 @mcp.tool()
 async def person_by_handle(channel: str, handle: str) -> Optional[dict]:
     """Resolve a channel handle to its canonical person (if mapped)."""
-    conn = await asyncpg.connect(database_url())
+    conn = await connect()
     try:
         row = await conn.fetchrow(
             """

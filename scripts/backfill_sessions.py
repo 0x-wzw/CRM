@@ -99,7 +99,7 @@ def message_key(platform: str, native_id: str) -> str:
 async def backfill_one_file(path: pathlib.Path, conn: asyncpg.Connection) -> int:
     inserted = 0
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
         return 0
 

@@ -26,7 +26,9 @@ import asyncpg
 
 from crm_mcp import schema_v2
 
-VAULT_ROOT = Path(os.environ.get("CIRM_VAULT_ROOT") or Path.home() / "Documents" / "Vault")
+VAULT_ROOT = Path(os.path.expanduser(
+    os.environ.get("CIRM_VAULT_ROOT") or str(Path.home() / "Documents" / "Vault")
+))
 REPORT_PREFIX = schema_v2.REPORT_DIR
 AUTHORSHIP_TAG = os.environ.get("CIRM_AUTHORSHIP_TAG") or "cirm-agent"
 if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", AUTHORSHIP_TAG):

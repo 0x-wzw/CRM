@@ -38,7 +38,10 @@ The Python package and database keep their original names, `crm_mcp` and
 - PostgreSQL 16 with `pgvector`
 - A Notion integration token and an approvals database (for writes)
 - Optional: Docker, a private network such as Tailscale or WireGuard for
-  remote clients, macOS for the launchd agents and the macOS Contacts adapter
+  remote clients, macOS for the launchd agents and the macOS Contacts
+  adapter, Linux for the systemd user units. Windows is supported natively
+  for the stdio/HTTP servers and the `crm-mcp` console script (no launchd/
+  systemd scheduling); the macOS Contacts adapter is macOS-only.
 
 ## Quick start
 
@@ -78,6 +81,20 @@ Connect a local MCP client over stdio:
     "crm": {
       "command": "/path/to/cirm/.venv/bin/python",
       "args": ["/path/to/cirm/scripts/cirm_stdio.py"]
+    }
+  }
+}
+```
+
+On Windows, point the same config at the venv interpreter (backslashes
+escaped in JSON) — the stdio launcher forces UTF-8 on the protocol stream:
+
+```json
+{
+  "mcpServers": {
+    "crm": {
+      "command": "C:\\path\\to\\cirm\\.venv\\Scripts\\python.exe",
+      "args": ["C:\\path\\to\\cirm\\scripts\\cirm_stdio.py"]
     }
   }
 }
@@ -168,7 +185,21 @@ uv run python scripts/install_launchd.py --host <private-ip> --label-prefix com.
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.cirm.crm-mcp-http.plist
 ```
 
-On Linux, run the same commands from systemd timers or cron.
+**Scheduling on Linux.** `deploy/systemd/` renders five *user* units — the
+HTTP service, plus hourly promote/freshness oneshot+timer pairs with
+`Persistent=true`. Secrets stay in `.env` (loaded via `EnvironmentFile=`);
+the freshness unit exits 1 when the canary is stale, which stays visible as
+a failed oneshot — that failure is the alarm:
+
+```bash
+uv run python scripts/install_systemd.py --host <private-ip>          # render
+uv run python scripts/install_systemd.py --host <private-ip> --load   # render + enable
+sudo loginctl enable-linger $USER                                     # keep alive after logout
+journalctl --user -u cirm-mcp-http -f
+```
+
+On Windows, run the same commands from Task Scheduler, or use
+`./scripts/crm-mcp worker --interval 3600` in a long-lived process.
 
 **Docker.** See [DOCKER.md](DOCKER.md). Two modes:
 
@@ -244,9 +275,10 @@ edges stay labeled and are not promotion-eligible.
 CRM_DB_URL=postgresql://crm_app:REPLACE_ME@localhost:5432/crm uv run python -m pytest -q
 ```
 
-CI runs the suite against Postgres 16 + pgvector, the eval gate, and a
-gitleaks scan of the full history. See [SECURITY.md](SECURITY.md) to report a
-vulnerability.
+CI runs the suite against Postgres 16 + pgvector, the eval gate, a
+cross-platform smoke matrix (Linux, macOS, Windows: eval replay + clean CLI
+failure, no DB needed), and a gitleaks scan of the full history. See
+[SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## License
 

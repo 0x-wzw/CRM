@@ -86,3 +86,45 @@ jobs:
         run: uv run python -m crm_mcp.eval_harness --replay --gate
         env:
           PYTHONPATH: src
+
+  smoke-cross-platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # actions/checkout cannot fetch from SHA-256 repositories, so clone by hand.
+      # Portable base64 (no GNU -w0): works on Linux, macOS BSD and Git Bash.
+      - name: Checkout
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.server_url }}/${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          HASH=$(git -c http.extraheader="$AUTH" ls-remote "$REPO" "$GITHUB_REF" | cut -f1)
+          FORMAT=sha1; [ "${#HASH}" -eq 64 ] && FORMAT=sha256
+          git init -q --object-format="$FORMAT" .
+          git remote add origin "$REPO"
+          git -c http.extraheader="$AUTH" fetch -q --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv python install 3.11
+      - run: uv sync --frozen
+      # DB-free checks: the eval replay gate exercises the UTF-8 fixture/snapshot
+      # loaders, the CLI check proves entrypoints fail cleanly (no traceback,
+      # no UnicodeEncodeError) on every OS.
+      - name: Eval replay gate (no DB, no API spend)
+        run: uv run python -m crm_mcp.eval_harness --replay --gate
+        env:
+          PYTHONPATH: src
+      - name: CLI fails cleanly without CRM_DB_URL
+        run: >-
+          uv run python -c "import subprocess,sys; r=subprocess.run([sys.executable,'-m','crm_mcp.cli','status'],capture_output=True,text=True); assert r.returncode==1, (r.returncode, r.stderr); assert 'CRM_DB_URL is required' in r.stderr, r.stderr; assert 'Traceback' not in r.stderr, r.stderr; print('clean-fail OK')"
+        env:
+          PYTHONPATH: src

@@ -12,7 +12,10 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv(ROOT / ".env")
 
+from crm_mcp.compat import ensure_utf8_stdio  # noqa: E402
 from crm_mcp.promote import run_promotion_cycle  # noqa: E402
+
+ensure_utf8_stdio()
 
 
 def main() -> int:
