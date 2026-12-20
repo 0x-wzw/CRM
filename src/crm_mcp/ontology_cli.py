@@ -61,3 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     except (RuntimeError, ValueError) as exc:
         print(f"crm-mcp ontology: {exc}")
         return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

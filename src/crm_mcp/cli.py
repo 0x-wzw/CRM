@@ -122,6 +122,26 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] == "links":
         from crm_mcp.links_cli import main as links_main
         return links_main(argv[1:])
+    if argv and argv[0] == "identity":
+        import asyncio
+        import json as _json
+
+        from crm_mcp.db import connect
+        from crm_mcp.identity import resolve_identity
+
+        q = argv[1] if len(argv) > 1 else ""
+
+        async def _run() -> int:
+            conn = await connect()
+            try:
+                result = await resolve_identity(conn, q)
+            finally:
+                await conn.close()
+            print(_json.dumps(result, indent=2, default=str))
+            return 0 if result.get("resolved") else 1
+
+        ensure_utf8_stdio()
+        return asyncio.run(_run())
     if argv and argv[0] == "ontology":
         from crm_mcp.ontology_cli import main as ontology_main
         return ontology_main(argv[1:])
