@@ -424,6 +424,50 @@ async def assert_edge(
 
 
 @mcp.tool()
+async def person_context(person_id: str) -> dict:
+    """Contextual brief: which conversations and entities a person touches.
+
+    Returns episodes touched and entity links (orgs, projects, persons) with
+    mention counts and per-episode spread — the relevance layer between the
+    ledger and the knowledge graph. IDs and counts only, no message text.
+    """
+    from crm_mcp.context import person_context as _person_context
+
+    conn = await connect()
+    try:
+        return await _person_context(conn, person_id)
+    finally:
+        await conn.close()
+
+
+@mcp.tool()
+async def hidden_links(
+    entity_type: str = "",
+    entity_id: str = "",
+    status: str = "open",
+    limit: int = 20,
+) -> list[dict]:
+    """Relationships found in conversations that are NOT yet in the graph.
+
+    Deterministic proposals with evidence (episode/message ids, channels,
+    counts): co-participation, co-mention and co-topic (embedding similarity)
+    signals, plus same-identity merge candidates. Nothing is applied
+    automatically — submit one via the approval-gated assert_edge /
+    merge_persons flow. status: open | submitted | accepted | dismissed.
+    """
+    from crm_mcp.links import list_candidates
+
+    conn = await connect()
+    try:
+        return await list_candidates(
+            conn, entity_type=entity_type, entity_id=entity_id,
+            status=status, limit=limit,
+        )
+    finally:
+        await conn.close()
+
+
+@mcp.tool()
 async def finalize_approval(request_id: str, agent: str = "crm-agent") -> dict:
     """Finalize a previously submitted write after a human approved in Notion."""
     return await _finalize_approval(request_id, agent=agent)

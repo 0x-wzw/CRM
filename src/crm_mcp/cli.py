@@ -119,6 +119,12 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] == "contacts":
         from crm_mcp.contacts_cli import main as contacts_main
         return contacts_main(argv[1:])
+    if argv and argv[0] == "links":
+        from crm_mcp.links_cli import main as links_main
+        return links_main(argv[1:])
+    if argv and argv[0] == "ontology":
+        from crm_mcp.ontology_cli import main as ontology_main
+        return ontology_main(argv[1:])
     if argv and argv[0] == "finalize":
         if len(argv) < 2 or not argv[1].strip():
             print("usage: crm-mcp finalize <request-id>", file=sys.stderr)

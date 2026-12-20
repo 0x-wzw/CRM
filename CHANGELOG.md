@@ -1,5 +1,64 @@
 # Changelog
 
+## [0.8.0] — 2026-12-20
+
+### Added — contextual layer (conversations → ontology → vault)
+
+- **Entity mentions.** Migration `011_contextual_layer.sql` adds
+  `entity_mentions` (which conversations touch which graph entities, with
+  episode + message provenance per platform), `concept_mentions` (taxonomy
+  labels observed in conversations), `link_candidates` (hidden links, never
+  deleted, dismiss/accept only) and `vector(1024)` embedding columns on
+  `episodes` and `persons`.
+- **Deterministic semantic layer.** `crm_mcp.semantic`: feature-hashed
+  lexical embeddings (1024-dim, L2-normalised, no API spend) stored via
+  pgvector; episode embeddings cover topic/summary/key points/messages, and
+  person embeddings are the normalised mean of their recent episodes.
+- **Hidden links.** `crm_mcp.links` proposes relationships not yet in the
+  graph, each with deterministic score and evidence (episode/message ids,
+  channels, counts): co-participation (`knows`), co-mention (`works_at`,
+  `member_of`, `part_of`), co-topic similarity between person embeddings,
+  and same-identity merge candidates on disjoint platform handle sets.
+  Candidates are proposals only: `crm-mcp links accept` routes through the
+  existing approval-gated `assert_edge`/`merge_persons` flow (inferred
+  epistemic, never promotion-eligible), `reconcile` syncs candidates with
+  approval outcomes, and decided rows are never rewritten. MCP read tools
+  `hidden_links` and `person_context`; CLI `crm-mcp links
+  infer|list|accept|dismiss|reconcile|overview`.
+- **Promotion cycle integration.** Every cycle now runs context build +
+  hidden-link inference + reconciliation after extraction
+  (`context`, `hidden_links`, `reconciled_links` keys in the cycle result).
+- **Vault hidden links.** Exported person notes gain a "Hidden links
+  (related CIRM notes)" section: wiki-links to co-participants, accepted
+  graph candidates and topic-similar persons — only for notes that already
+  exist in `vault_exports` (no dead links), and only structural short ids
+  (names stay redacted; related short ids join the fail-closed PII scan).
+
+### Added — platform coverage (read-only)
+
+- `extract_meta` now maps WeChat (`chat_id`/`open_chat_id`/`room_wxid`),
+  Slack (`channel_id` + `thread_ts`) and Discord (`parent_channel_id`) in
+  addition to WhatsApp, Telegram, Feishu and email; unknown platforms still
+  land with whatever thread id they carry.
+- Read-only posture is enforced in code: a guard test keeps every
+  ingest/context/semantic module free of platform SDKs and network clients.
+  CIRM never sends, replies, reacts or triggers any action on any platform.
+
+### Added — ontology-shadow integration (T0)
+
+- `CIRM_ONTOLOGY_TAXONOMY` points at ontology-shadow's derived
+  `taxonomy.json`: prefLabels and altLabels become CIRM's concept
+  vocabulary — conversations record `concept_mentions`, and matched
+  canonical labels ground episode embeddings. Ambiguous aliases are dropped,
+  never guessed; unset degrades gracefully; set-but-invalid fails loudly.
+- `crm-mcp ontology export` writes redacted per-episode digest prose into
+  `CIRM_SHADOW_CORPUS_DIR` for the shadow observer (participants as
+  structural short ids, handles and contact values redacted, message text
+  never verbatim); the export refuses any directory at or under the live
+  vault root. Nothing is automated end to end — CIRM writes files, a human
+  runs the shadow loop, proposals stay human-gated, and no T1+ promotion
+  (Neo gate) is required or claimed.
+
 ## [0.7.1] — 2026-12-20
 
 ### Fixed — cross-platform correctness
