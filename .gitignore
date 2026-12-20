@@ -35,6 +35,11 @@ vault-out/
 deploy/launchd/*.plist
 !deploy/launchd/*.plist.template
 
+# --- Rendered systemd units (templates are tracked) ---
+deploy/systemd/*.service
+deploy/systemd/*.timer
+!deploy/systemd/*.template
+
 # --- Python ---
 __pycache__/
 *.py[cod]

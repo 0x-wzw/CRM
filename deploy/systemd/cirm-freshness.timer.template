@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly CIRM freshness check
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=cirm-freshness.service
+
+[Install]
+WantedBy=timers.target
