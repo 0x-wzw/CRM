@@ -91,6 +91,104 @@ def _short_id(person_id: str) -> str:
     return re.sub(r"[^A-Za-z0-9]", "", person_id)[:8]
 
 
+async def _related_notes(
+    conn: asyncpg.Connection, person_id: str
+) -> list[dict[str, Any]]:
+    """Hidden vault links: related person notes this note should reference.
+
+    Signals, in deterministic order: accepted/open graph candidates (knows,
+    merge_person), direct co-participation in episodes, then co-topic
+    similarity between person embeddings. Only persons whose note already
+    exists in ``vault_exports`` can be linked — a wiki-link to a note that is
+    not there would be a dead link. The result carries no names: vault notes
+    are PII-redacted, so related notes are referenced by their structural
+    short ids only.
+    """
+    related: dict[str, list[str]] = {}  # other_person_id -> evidence labels
+
+    graph_rows = await conn.fetch(
+        """SELECT src_id::text AS other_id, rel
+           FROM link_candidates
+           WHERE status IN ('open','accepted') AND rel IN ('knows','merge_person')
+             AND dst_type = 'person' AND src_type = 'person' AND src_id = $1::uuid
+           UNION ALL
+           SELECT dst_id::text, rel
+           FROM link_candidates
+           WHERE status IN ('open','accepted') AND rel IN ('knows','merge_person')
+             AND src_type = 'person' AND src_type = 'person' AND dst_id = $1::uuid
+           UNION ALL
+           SELECT dst_id::text, rel
+           FROM link_candidates
+           WHERE status IN ('open','accepted') AND rel = 'knows'
+             AND src_type = 'person' AND src_id = $1::uuid
+           UNION ALL
+           SELECT src_id::text, rel
+           FROM link_candidates
+           WHERE status IN ('open','accepted') AND rel = 'knows'
+             AND dst_type = 'person' AND dst_id = $1::uuid""",
+        person_id,
+    )
+    for r in graph_rows:
+        other = str(r["other_id"])
+        if other and other != person_id:
+            related.setdefault(other, []).append(f"graph: {r['rel']}")
+
+    # Co-participants: episodes where BOTH persons are participants.
+    co_rows = await conn.fetch(
+        """SELECT DISTINCT other.person_id::text AS other_id
+           FROM episodes e
+           CROSS JOIN LATERAL unnest(e.participant_ids) AS other(person_id)
+           WHERE $1::uuid = ANY(e.participant_ids)
+             AND other.person_id <> $1::uuid
+           LIMIT 20""",
+        person_id,
+    )
+    for r in co_rows:
+        related.setdefault(str(r["other_id"]), []).append("co-participant")
+
+    co_topic = []
+    try:
+        from crm_mcp.semantic import similar_persons
+
+        co_topic = await similar_persons(conn, person_id, max_cosine_distance=0.30, limit=5)
+    except Exception:
+        co_topic = []  # embeddings absent: skip the semantic signal
+    for row in co_topic:
+        related.setdefault(str(row["person_id"]), []).append(
+            f"topic similarity {1.0 - row['distance']:.2f}"
+        )
+
+    if not related:
+        return []
+
+    others = list(related.keys())
+    note_rows = await conn.fetch(
+        """SELECT DISTINCT ON (person_id)
+                  person_id::text AS person_id, note_path
+           FROM vault_exports
+           WHERE person_id = ANY($1::uuid[])
+           ORDER BY person_id, exported_at DESC""",
+        others,
+    )
+    have_notes = {r["person_id"]: r["note_path"] for r in note_rows}
+
+    out: list[dict[str, Any]] = []
+    for other, labels in related.items():
+        note_path = have_notes.get(other)
+        if not note_path:
+            continue  # never link to a note that does not exist
+        stem = note_path.rsplit("/", 1)[-1][:-3] if note_path.endswith(".md") else note_path
+        out.append({
+            "other_person_id": other,
+            "short_id": _short_id(other),
+            "wiki_link": stem,
+            "evidence": "; ".join(dict.fromkeys(labels)) or "related",
+        })
+        if len(out) >= 5:
+            break
+    return out
+
+
 def build_frontmatter(title: str, created: str, person_id: str, source_ids: list[str],
                       note_path: str | None = None) -> str:
     """Schema v2.1 frontmatter for a CIRM promotion report.
@@ -157,6 +255,7 @@ async def build_note(conn: asyncpg.Connection, person_id: str,
            ORDER BY due_date NULLS LAST, created_at LIMIT 10""",
         person_id,
     )
+    related = await _related_notes(conn, person_id)
 
     identity = _identity_secrets(person, handles)
     other_facts = [m["content"] for m in memories] + [c["what"] for c in commitments]
@@ -194,18 +293,31 @@ async def build_note(conn: asyncpg.Connection, person_id: str,
             lines.append(f"- {_redact(c['what'], secrets)} (commitment `{c['id']}`, {c['direction']}, due {c['due_date'] or 'unset'})")
     else:
         lines.append("- None.")
+    # Hidden links: wiki-links to related CIRM notes that were not obvious
+    # before (co-participation, accepted graph candidates, co-topic). Only
+    # structural short ids — names stay redacted.
+    lines.extend(["", "## Hidden links (related CIRM notes)"])
+    if related:
+        for item in related:
+            lines.append(
+                f"- [[{item['wiki_link']}|CIRM brief {item['short_id']}]] — {item['evidence']}"
+            )
+    else:
+        lines.append("- None yet.")
     lines.extend([
         "",
         "## Provenance",
         f"- CIRM person: `{person_id}`",
         f"- Eligible memories: {len(memories)}",
         f"- Open commitments: {len(commitments)}",
+        f"- Hidden links: {len(related)}",
         "- Direction: CIRM → vault only. Reverse/RAG ingestion of the raw ledger is absent.",
         "- Approval: Notion-gated; this note was written only after a human approval.",
         "",
     ])
     content = "\n".join(lines)
-    _assert_no_pii(content, identity, structural=(sid,))
+    related_sids = tuple(item["short_id"] for item in related)
+    _assert_no_pii(content, identity, structural=(sid, *related_sids))
     return {
         "person_id": person_id,
         "note_path": path,
@@ -214,7 +326,8 @@ async def build_note(conn: asyncpg.Connection, person_id: str,
         "content_hash": hashlib.sha256(content.encode()).hexdigest(),
         "source_ids": source_ids,
         "counts": {"memories": len(memories), "commitments": len(commitments),
-                   "handles_redacted": len(handles)},
+                   "handles_redacted": len(handles),
+                   "hidden_links": len(related)},
     }
 
 

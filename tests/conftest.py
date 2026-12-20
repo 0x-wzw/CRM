@@ -36,6 +36,7 @@ async def clean_tables(db):
         TRUNCATE approvals, sync_state, edges, commitments, memories,
                  episodes, raw_messages, handles, persons,
                  organizations, projects,
-                 contact_links, contact_sources, vault_exports CASCADE
+                 contact_links, contact_sources, vault_exports,
+                 entity_mentions, concept_mentions, link_candidates CASCADE
     """)
     yield

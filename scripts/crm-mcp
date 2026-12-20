@@ -22,6 +22,14 @@ case "${1:-}" in
         shift
         exec "$PY" -m crm_mcp.contacts_cli "$@"
         ;;
+    links)
+        shift
+        exec "$PY" -m crm_mcp.links_cli "$@"
+        ;;
+    ontology)
+        shift
+        exec "$PY" -m crm_mcp.ontology_cli "$@"
+        ;;
     eval)
         shift
         exec "$PY" -m crm_mcp.eval_harness "$@"
@@ -70,6 +78,8 @@ case "${1:-}" in
         echo "Usage: crm-mcp {status|contacts|eval|freshness|promote|finalize|schema-check|migrate|http|stdio|worker|install-launchd|install-systemd} [options]" >&2
         echo "  status          — last ingest, canary freshness, promotion cycle, open commitments" >&2
         echo "  contacts        — preview/enrich/export (approval-gated writes)" >&2
+        echo "  links           — hidden-link candidates: infer/list/accept/dismiss/reconcile/overview" >&2
+        echo "  ontology        — ontology-shadow integration: export (corpus feed), status" >&2
         echo "  eval            — extraction eval gate (--gate, --live, --json)" >&2
         echo "  freshness       — canary staleness check (exit 1 when stale)" >&2
         echo "  promote         — one raw-to-episode promotion cycle" >&2

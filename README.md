@@ -109,11 +109,11 @@ Serve over HTTP for remote clients (see [REMOTE.md](REMOTE.md)):
 CRM_MCP_HOST=127.0.0.1 uv run python scripts/cirm_http.py   # or a private IP
 ```
 
-## Tools (15)
+## Tools (17)
 
 | Read | Approval-gated write |
-|---|---|
-| `search_contacts`, `get_briefing`, `thread_history`, `open_commitments`, `person_by_handle`, `graph_neighborhood` | `log_interaction`, `resolve_commitment`, `merge_persons`, `correct_memory`, `enrich_contacts`, `export_to_vault`, `register_entity`, `assert_edge`, `finalize_approval` |
+| --- | --- |
+| `search_contacts`, `get_briefing`, `thread_history`, `open_commitments`, `person_by_handle`, `graph_neighborhood`, `person_context`, `hidden_links` | `log_interaction`, `resolve_commitment`, `merge_persons`, `correct_memory`, `enrich_contacts`, `export_to_vault`, `register_entity`, `assert_edge`, `finalize_approval` |
 
 Each write tool accepts a `request_id` for idempotent submission and returns
 it. See [APPROVALS.md](APPROVALS.md) for the approval database and lifecycle.
@@ -141,16 +141,21 @@ plists, images or client configs.
 | `CIRM_ALARM_RECIPIENTS` | `ops-agent` | Freshness alarm recipients, comma-separated |
 | `CIRM_LAUNCHD_PREFIX` | `io.cirm` | Reverse-DNS prefix for launchd labels |
 | `CIRM_SESSIONS_DIR` | none | Session-transcript folders for `backfill_sessions.py` |
+| `CIRM_ONTOLOGY_TAXONOMY` | none | Path to the ontology-shadow `taxonomy.json`; enables concept grounding |
+| `CIRM_SHADOW_CORPUS_DIR` | none | Staging directory for redacted episode digests (`crm-mcp ontology export`) |
 | `CIRM_BIND_IP` | `127.0.0.1` | Host IP that Docker publishes the port on |
 | `CIRM_WORKER_INTERVAL_SECONDS` | `3600` | Tick of `scripts/cirm_worker.py` (container scheduler) |
 
 ## Ingest
 
-CIRM does not ship a messaging bridge. Feed it from your gateway by passing
-events that match the `crm_mcp.ingest.MessageEvent` protocol (a `platform`
-string and a `metadata` dict) to `process_event()` or `process_events_batch()`.
-WhatsApp, Telegram, Feishu and email thread keys are mapped out of the box;
-other platforms land in the ledger with whatever thread id they carry.
+CIRM does not ship a messaging bridge and is **strictly read-only toward every
+platform** — it never sends, replies, reacts or triggers any action. Feed it
+from your gateway by passing events that match the `crm_mcp.ingest.MessageEvent`
+protocol (a `platform` string and a `metadata` dict) to `process_event()` or
+`process_events_batch()`. Thread keys are mapped out of the box for WhatsApp,
+Telegram, WeChat, Slack, Discord, Feishu and email; any other platform lands
+in the ledger with whatever thread id it carries. A guard test keeps every
+ingest/context/semantic module free of platform SDKs and network clients.
 
 To seed the ledger from existing agent transcripts (JSON files):
 
@@ -159,6 +164,69 @@ uv run python scripts/backfill_sessions.py --sessions-dir ~/agent/sessions
 ```
 
 Every successful ingest heartbeats a canary row used by the freshness monitor.
+
+## Contextual layer (v0.8.0)
+
+The contextual layer connects the conversation ledger to the knowledge graph
+deterministically, with no API spend. Each promotion cycle runs
+`build_context` and `infer_hidden_links` after the extraction steps:
+
+1. **Entity mentions** — every episode is scanned for the live graph nodes it
+   touches (participants directly; orgs/projects/persons by name or handle)
+   into `entity_mentions`, with episode + message provenance per platform.
+2. **Semantic layer** — episodes and persons carry `vector(1024)` hashed-
+   lexical embeddings (deterministic, pgvector cosine). Two conversations
+   about the same topics sit close together; a model-backed embedder can
+   replace `crm_mcp.semantic.embed_text` later without schema changes.
+3. **Hidden links** — `link_candidates` holds relationships *not yet* in the
+   graph, each with deterministic score and evidence (episode/message ids,
+   channels, counts): co-participation (`knows`), co-mention (`works_at`,
+   `member_of`, `part_of`), co-topic similarity between person embeddings,
+   and same-identity merge candidates. Nothing is auto-applied.
+
+```bash
+./scripts/crm-mcp links infer        # contextualise + propose (also runs in every promotion cycle)
+./scripts/crm-mcp links list         # open candidates with evidence
+./scripts/crm-mcp links accept <id>  # submit an approval-gated edge/merge (human approves in Notion)
+./scripts/crm-mcp links reconcile    # sync candidates with approval outcomes
+./scripts/crm-mcp links overview     # coverage snapshot
+```
+
+MCP read tools: `hidden_links(entity_type?, entity_id?, status, limit)` and
+`person_context(person_id)` — the contextual brief (episodes, entity links,
+ontology concepts).
+
+Vault notes gain a **Hidden links** section: wiki-links to related CIRM notes
+that were not obvious before (co-participants, accepted graph candidates,
+topic similarity). Only structural short ids appear — names stay redacted,
+and only notes that already exist in `vault_exports` are linked, so there are
+no dead links.
+
+## Ontology-shadow integration (T0)
+
+CIRM integrates with the **ontology-shadow** T0 observation harness (seed →
+observe → propose → validate → human apply → rebuild → evaluate) in two
+strictly read-only directions:
+
+- **Consume:** set `CIRM_ONTOLOGY_TAXONOMY` to the shadow's derived
+  `taxonomy.json`. Its prefLabels and altLabels give CIRM a concept
+  vocabulary: conversations mentioning a type or alias record
+  `concept_mentions`, and matched canonical labels ground the episode
+  embeddings so co-topic relevance follows the shared taxonomy. The file is
+  only ever read; unset degrades gracefully.
+- **Feed:** `./scripts/crm-mcp ontology export --out <staging-dir>` (or
+  `CIRM_SHADOW_CORPUS_DIR`) writes redacted per-episode digest prose —
+  participants as structural short ids, handles and contact values redacted,
+  message text never verbatim — exactly the sanitized corpus the shadow
+  observer mines. Nothing is automated end to end: CIRM writes files, a human
+  runs the shadow loop, proposals stay human-gated. No T1+ promotion happens
+  here, so no Neo gate is required — and none is claimed. The export refuses
+  any directory at or under the live vault root.
+
+```bash
+./scripts/crm-mcp ontology status    # taxonomy version, labels, concept coverage
+./scripts/crm-mcp ontology export    # redacted corpus for the shadow observer
+```
 
 ## Operations
 
