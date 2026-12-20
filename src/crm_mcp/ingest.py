@@ -2,6 +2,15 @@
 
 Any messaging gateway can feed CIRM: pass objects that satisfy the
 ``MessageEvent`` protocol below (duck-typed, nothing to subclass).
+
+READ-ONLY POSTURE
+-----------------
+CIRM is a passive listener. It never sends, replies, reacts or triggers any
+action on any platform: this module contains no platform clients, no network
+calls and no send functions — events arrive from YOUR gateway, and the only
+writes CIRM ever makes are into its own Postgres ledger. The guard test
+``tests/test_readonly_platforms.py`` fails if a platform client or outbound
+capability ever appears here.
 """
 import asyncio, uuid
 from dataclasses import dataclass
@@ -28,7 +37,7 @@ class MessageEvent(Protocol):
 
 @dataclass
 class ChannelMeta:
-    channel: str           # whatsapp | telegram | feishu | email
+    channel: str           # whatsapp | telegram | weixin | slack | discord | feishu | email | ...
     thread_id: str         # conversation/room id
     reply_to: Optional[str] = None
 
@@ -36,12 +45,20 @@ class ChannelMeta:
 def extract_meta(event: "MessageEvent") -> ChannelMeta:
     """
     Map gateway MessageEvent → CRM channel keys.
+
+    Read-only mapping: this only labels where a conversation happened; it
+    never addresses a platform back.
+
     WhatsApp: thread_id = chat JID; reply_to = quoted message id
     Telegram: thread_id = chat_id; reply_to = reply_to_message_id
+    WeChat:   thread_id = chat_id / room wxid; reply_to = quoted/root msg id
+    Slack:    thread_id = channel_id (+ thread_ts for threaded replies)
+    Discord:  thread_id = channel_id (or parent channel for threads)
     Feishu:   thread_id = chat_id; reply_to = root_id
     Email:    thread_id = message_id + In-Reply-To chain
+    Any other platform lands in the ledger with whatever thread id it carries.
     """
-    ch = event.platform  # "whatsapp" | "telegram" | "feishu" | "email" | "web"
+    ch = event.platform  # whatsapp | telegram | weixin | slack | discord | feishu | email | ...
     meta = getattr(event, "metadata", {}) or {}
 
     if ch == "whatsapp":
@@ -55,6 +72,31 @@ def extract_meta(event: "MessageEvent") -> ChannelMeta:
             channel="telegram",
             thread_id=str(meta.get("chat_id") or ""),
             reply_to=str(meta.get("reply_to_message_id")) if meta.get("reply_to_message_id") else None,
+        )
+    if ch == "weixin":
+        return ChannelMeta(
+            channel="weixin",
+            thread_id=str(meta.get("chat_id") or meta.get("open_chat_id")
+                          or meta.get("room_wxid") or ""),
+            reply_to=meta.get("quoted_msg_id") or meta.get("root_id"),
+        )
+    if ch == "slack":
+        # A Slack thread is channel + optional thread_ts; the reply key is ts.
+        thread = str(meta.get("channel_id") or meta.get("channel") or "")
+        thread_ts = meta.get("thread_ts")
+        if thread_ts:
+            thread = f"{thread}:{thread_ts}"
+        return ChannelMeta(
+            channel="slack",
+            thread_id=thread,
+            reply_to=str(meta.get("ts")) if meta.get("ts") else None,
+        )
+    if ch == "discord":
+        return ChannelMeta(
+            channel="discord",
+            thread_id=str(meta.get("parent_channel_id") or meta.get("channel_id")
+                          or meta.get("channel") or ""),
+            reply_to=str(meta.get("reference_message_id")) if meta.get("reference_message_id") else None,
         )
     if ch == "feishu":
         return ChannelMeta(
