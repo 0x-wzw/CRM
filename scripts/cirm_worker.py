@@ -29,8 +29,11 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv(ROOT / ".env")
 
+from crm_mcp.compat import ensure_utf8_stdio  # noqa: E402
 from crm_mcp.freshness import check_freshness_dsn  # noqa: E402
 from crm_mcp.promote import run_promotion_cycle  # noqa: E402
+
+ensure_utf8_stdio()
 
 
 def _emit(event: str, **fields) -> None:
@@ -69,8 +72,19 @@ async def run(interval: int, once: bool) -> int:
         return 0 if await tick(stale_is_failure=True) else 1
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(sig, stop.set)
+    try:
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            loop.add_signal_handler(sig, stop.set)
+    except NotImplementedError:
+        # Windows Proactor loop has no add_signal_handler; fall back to the
+        # legacy signal API so Ctrl+C / taskkill still stop the worker cleanly.
+        def _stop(*_: object) -> None:
+            stop.set()
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            try:
+                signal.signal(sig, _stop)
+            except (OSError, ValueError):
+                pass  # e.g. not in the main thread
     _emit("worker_started", interval_seconds=interval)
     while not stop.is_set():
         await tick()
