@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.8.1] — 2026-12-20
+
+### Added — cross-platform identity resolution
+
+- **`crm_mcp.identity`**: normalises emails, phone numbers and WhatsApp JIDs
+  into comparable contact keys, so one human arriving as a phone JID on
+  WhatsApp, a `+60…` handle on Telegram and an address on email collapses to
+  one identity.
+- **Identity evidence** (`identity_evidence`): the cross-platform ID card —
+  handles grouped by platform, conversation corroboration (where the same
+  contact values appear in other platforms' threads), and open identity
+  candidates. Evidence carries value **hashes**, never raw contact values.
+- **`resolve_identity(query)` MCP tool** (now 18 tools) and
+  `crm-mcp identity <query>`: resolve a name / email / phone / handle
+  fragment to the canonical person + full handle set + evidence, matching by
+  exact handle → normalised contact key → display name. Read-only; merging
+  two person rows stays approval-gated (`merge_persons`).
+- **New hidden-link signal**: two person rows whose handles normalise to the
+  same contact key on different platforms propose a `merge_person` candidate
+  (score 0.9) inside every `infer_hidden_links` run.
+
+### Fixed
+
+- `crm-mcp links` and `crm-mcp ontology` were silent: the CLI modules were
+  missing `__main__` guards, so `python -m` imported them and exited 0
+  without invoking `main`.
+
 ## [0.8.0] — 2026-12-20
 
 ### Added — contextual layer (conversations → ontology → vault)
