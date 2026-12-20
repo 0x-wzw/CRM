@@ -109,11 +109,11 @@ Serve over HTTP for remote clients (see [REMOTE.md](REMOTE.md)):
 CRM_MCP_HOST=127.0.0.1 uv run python scripts/cirm_http.py   # or a private IP
 ```
 
-## Tools (17)
+## Tools (18)
 
 | Read | Approval-gated write |
 | --- | --- |
-| `search_contacts`, `get_briefing`, `thread_history`, `open_commitments`, `person_by_handle`, `graph_neighborhood`, `person_context`, `hidden_links` | `log_interaction`, `resolve_commitment`, `merge_persons`, `correct_memory`, `enrich_contacts`, `export_to_vault`, `register_entity`, `assert_edge`, `finalize_approval` |
+| `search_contacts`, `get_briefing`, `thread_history`, `open_commitments`, `person_by_handle`, `graph_neighborhood`, `person_context`, `hidden_links`, `resolve_identity` | `log_interaction`, `resolve_commitment`, `merge_persons`, `correct_memory`, `enrich_contacts`, `export_to_vault`, `register_entity`, `assert_edge`, `finalize_approval` |
 
 Each write tool accepts a `request_id` for idempotent submission and returns
 it. See [APPROVALS.md](APPROVALS.md) for the approval database and lifecycle.

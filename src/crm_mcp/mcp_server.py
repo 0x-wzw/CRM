@@ -468,6 +468,26 @@ async def hidden_links(
 
 
 @mcp.tool()
+async def resolve_identity(query: str) -> dict:
+    """Resolve a name, email, phone or handle fragment to the one canonical
+    person across ALL platforms.
+
+    Returns the cross-platform ID: canonical person, every handle grouped by
+    platform (WhatsApp/Telegram/WeChat/Slack/Discord/email), conversation
+    corroboration (where the same contact values appear elsewhere), and any
+    open identity-merge candidates. Read-only — merging two person rows is a
+    separate approval-gated write (merge_persons).
+    """
+    from crm_mcp.identity import resolve_identity as _resolve
+
+    conn = await connect()
+    try:
+        return await _resolve(conn, query)
+    finally:
+        await conn.close()
+
+
+@mcp.tool()
 async def finalize_approval(request_id: str, agent: str = "crm-agent") -> dict:
     """Finalize a previously submitted write after a human approved in Notion."""
     return await _finalize_approval(request_id, agent=agent)

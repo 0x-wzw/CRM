@@ -307,6 +307,13 @@ async def infer_hidden_links(conn: asyncpg.Connection) -> dict:
                 ):
                     created += 1
 
+    # --- 5. identity: same contact key across platforms (email/phone) -------
+    # The strongest automatic signal: two person rows whose handles normalise
+    # to the same email or phone on different platforms.
+    from crm_mcp.identity import infer_shared_contact_identities
+
+    created += await infer_shared_contact_identities(conn)
+
     open_count = int(await conn.fetchval(
         "SELECT COUNT(*) FROM link_candidates WHERE status = 'open'"
     ))
