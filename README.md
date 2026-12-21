@@ -389,9 +389,13 @@ edges stay labeled and are not promotion-eligible.
 CRM_DB_URL=postgresql://crm_app:REPLACE_ME@localhost:5432/crm uv run python -m pytest -q
 ```
 
-CI runs the suite against Postgres 16 + pgvector, the eval gate, a
-cross-platform smoke matrix (Linux, macOS, Windows: eval replay + clean CLI
-failure, no DB needed), and a gitleaks scan of the full history. See
+On the public repo, CI runs the suite against Postgres 16 + pgvector, the
+eval gate, a cross-platform smoke matrix (Linux, macOS, Windows: eval replay
++ clean CLI failure, no DB needed), and a gitleaks scan of the full history
+using `.gitleaks.toml` (default rules plus a PostgreSQL-URI literal-password
+rule and an allowlist for documented placeholder/interpolation forms). Private
+deployment checkouts where GitHub Actions is disabled use the tracked
+`.githooks/pre-push` hook (`git config core.hooksPath .githooks`). See
 [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## License

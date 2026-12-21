@@ -2,16 +2,23 @@
 from __future__ import annotations
 
 import codecs
+import hashlib
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKIP_DIRS = {".git", ".venv", "__pycache__", ".pytest_cache"}
-# Built at runtime so this file does not itself contain the retired secrets.
-RETIRED = (
-     "<REDACTED>",
-     "<REDACTED>",
-     "<REDACTED>",
+# Retired database passwords are remembered only as one-way SHA-256 digests:
+# only the digests are stored here, never the plaintext values. Each entry is
+# (role label, password length, sha256 hex digest). The scanner hashes every
+# same-length substring of every whitespace-delimited token in a tracked file,
+# so a retired password that reappears as a contiguous literal anywhere in a
+# tracked file fails the suite, without this file being able to reconstruct it.
+RETIRED_SHA256 = (
+    ("crm_app", 13, "f113862a6a3443f9cca130f77e9e997cc5215a713a0f63af860d77e4386ba5a0"),
+    ("cirm_dev", 13, "73ee0e857c300d4f607d44fc054e0aef879c777ee2349b782cc1d1beed4707f1"),
+    ("CI-only", 12, "c5a5fc5f3ec2c639d6c947ae4994c86624a6b9bc1513f704c50ae2acd9b445c9"),
 )
 DSN_RE = re.compile("postgresql" + r"://[^:\s]+:([^@\s]+)@")
 
@@ -24,24 +31,57 @@ def _password_ok(password: str) -> bool:
     return False
 
 
+def _tracked_files() -> list[Path]:
+    """Files tracked by git (git ls-files), excluding cache/local directories."""
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files", "-z"],
+            check=True,
+            capture_output=True,
+        ).stdout.decode("utf-8", "surrogateescape")
+        candidates = [ROOT / name for name in out.split("\0") if name]
+    except (OSError, subprocess.CalledProcessError):
+        # Source snapshot without .git: fall back to walking the tree.
+        candidates = [p for p in ROOT.rglob("*") if p.is_file()]
+    return [
+        path
+        for path in candidates
+        if path.is_file()
+        and not any(part in SKIP_DIRS for part in path.relative_to(ROOT).parts)
+    ]
+
+
+def _retired_password_label(text: str) -> str | None:
+    """Return the label of a retired DB password found contiguously in text."""
+    digests = {
+        bytes.fromhex(digest): label for label, _length, digest in RETIRED_SHA256
+    }
+    lengths = sorted({length for _label, length, _digest in RETIRED_SHA256})
+    for token in re.finditer(r"\S+", text):
+        data = token.group(0).encode("utf-8", "ignore")
+        for length in lengths:
+            for start in range(len(data) - length + 1):
+                window = data[start:start + length]
+                label = digests.get(hashlib.sha256(window).digest())
+                if label is not None:
+                    return label
+    return None
+
+
 def test_no_retired_or_literal_database_passwords():
     offenders: list[str] = []
-    for path in ROOT.rglob("*"):
-        if not path.is_file():
-            continue
-        if any(part in SKIP_DIRS for part in path.parts):
-            continue
+    for path in _tracked_files():
         if path.suffix.lower() in {".png", ".pyc", ".woff", ".zip"}:
             continue
         try:
             text = path.read_text(errors="ignore")
         except OSError:
             continue
-        for needle in RETIRED:
-            if needle in text:
-                offenders.append(f"{path.relative_to(ROOT)} contains a retired DB password")
-        if path.suffix.lower() in {".png", ".pyc"}:
-            continue
+        label = _retired_password_label(text)
+        if label is not None:
+            offenders.append(
+                f"{path.relative_to(ROOT)} contains a retired DB password ({label})"
+            )
         for match in DSN_RE.finditer(text):
             if not _password_ok(match.group(1)):
                 offenders.append(
@@ -62,9 +102,19 @@ TEXT_SUFFIXES = {".py", ".md", ".sh", ".yml", ".yaml", ".json", ".toml", ".sql",
                  ".template", ".example", ".txt", ""}
 
 
+# The private deployment overlay lives under deploy/ + the rot13-encoded machine
+# name; that name is itself one of the deployment-specific terms banned below,
+# so keep it encoded here too.
+_PRIVATE_OVERLAY = ("deploy", codecs.decode("znpobbx", "rot13"))
+
+
 def _tracked_text_files():
-    for path in ROOT.rglob("*"):
-        if not path.is_file() or any(part in SKIP_DIRS for part in path.parts):
+    for path in _tracked_files():
+        rel = path.relative_to(ROOT)
+        # The private deployment overlay intentionally carries real host paths
+        # and machine names and is never synced to the public repo, so the
+        # deployment-neutrality checks apply to public-release files only.
+        if rel.parts[:2] == _PRIVATE_OVERLAY:
             continue
         if path.name == "uv.lock" or path.suffix.lower() not in TEXT_SUFFIXES:
             continue

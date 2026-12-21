@@ -34,7 +34,7 @@ jobs:
         run: |
           curl -sSfL -o gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           tar xzf gl.tgz gitleaks
-          ./gitleaks git . --redact --exit-code 1
+          ./gitleaks git . --config .gitleaks.toml --redact --exit-code 1
 
 
   test:

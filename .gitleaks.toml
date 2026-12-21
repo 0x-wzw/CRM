@@ -1,0 +1,25 @@
+# Gitleaks configuration for CIRM.
+#
+# Extends the default ruleset with a PostgreSQL connection-URI rule that flags
+# literal passwords. Documented placeholder and environment-interpolation forms
+# used by .env.example, docker-compose files, CI and the docs are allowlisted.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "postgres-uri-literal-credential"
+description = "PostgreSQL connection URI with a literal password"
+regex = '''postgres(?:ql)?://[^:@/\s"'<>`]+:[^@/\s"'<>`,]+@'''
+secretGroup = 0
+tags = ["database", "credential"]
+
+  [rules.allowlist]
+  regexTarget = "match"
+  regexes = [
+    # Allowed password forms after a plain user: placeholders, CI's ephemeral
+    # per-run value, and ${VAR} / ${VAR:-default} / ${VAR:?message}.
+    '''postgres(?:ql)?://[^:@/\s]+:(?:\*\*\*|REPLACE_ME|%[A-Z_]+%|ci-\$\{\{.*|\$\{[^}]*\})@''',
+    # Same allowed password forms after an interpolated user: ${VAR:-default}.
+    '''postgres(?:ql)?://\$\{[^}]*\}:(?:\*\*\*|REPLACE_ME|%[A-Z_]+%|ci-\$\{\{.*|\$\{[^}]*\})@''',
+  ]

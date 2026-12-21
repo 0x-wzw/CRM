@@ -24,9 +24,18 @@ CIRM stores relationship data about real people. The design assumes:
   patterns or identity tokens.
 - **No secrets in source.** `CRM_DB_URL`, `CRM_MCP_TOKEN`, `NOTION_API_TOKEN`
   and `NOTION_APPROVALS_DB_ID` come from the environment with no defaults.
-  CI runs gitleaks over full history, and `tests/test_no_hardcoded_secrets.py`
-  rejects literal DB passwords, private-network IPs, home paths, Notion object
-  IDs, private hostnames and deployment-specific names.
+  Secret scanning is gitleaks with the repository's `.gitleaks.toml`: the
+  default rules plus a rule for PostgreSQL connection URIs with literal
+  passwords, and an allowlist for the documented placeholder and
+  `${VAR:-default}` interpolation forms. The public repo's CI runs it over the
+  full history; on the private deployment repo GitHub Actions is disabled, so
+  the gate there is the tracked `.githooks/pre-push` hook (`git config
+  core.hooksPath .githooks`), which scans the commits being pushed.
+  `tests/test_no_hardcoded_secrets.py` additionally rejects literal DB
+  passwords (retired values are matched by SHA-256 digest only),
+  private-network IPs, home paths, Notion object IDs, private hostnames and
+  deployment-specific names in public-release files. This is pattern-based
+  scanning, not a proof: keep credentials out of tracked files.
 
 ## Operator checklist
 
